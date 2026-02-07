@@ -1,2 +1,3 @@
 # lookml-linter
-LookML linter
+
+LookMate is your favourite LookML linter.

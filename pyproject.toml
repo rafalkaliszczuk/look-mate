@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "look-mate"
+version = "0.1.0"
+description = "LookML linter to make your life easier"
+authors = [
+  { name="Rafał Kaliszczuk", email="rafalkaliszczuk@gmail.com" },
+]
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+  "lkml>=1.3.0",
+]
+
+[project.scripts]
+look-mate = "look_mate.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
