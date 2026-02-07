@@ -9,6 +9,9 @@ pytest_cache/
 htmlcov/
 .ruff_cache/
 
+# Workspace
+*.code-workspace
+
 # Virtual environment
 .venv/
 venv/
