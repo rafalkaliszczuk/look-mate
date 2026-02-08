@@ -7,13 +7,19 @@ name = "look-mate"
 version = "0.1.0"
 description = "LookML linter to make your life easier"
 authors = [
-  { name="Rafał Kaliszczuk", email="rafalkaliszczuk@gmail.com" },
+  { name="Rafał Kaliszczuk" }
 ]
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
+
 dependencies = [
   "lkml>=1.3.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
 ]
 
 [project.scripts]
@@ -25,3 +31,9 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+    "ruff>=0.15.0",
+]
