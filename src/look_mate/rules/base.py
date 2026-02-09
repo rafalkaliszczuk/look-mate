@@ -52,6 +52,25 @@ class Rule(ABC):
             fixable=fixable,
         )
 
+    def _get_views(self, parsed: dict[str, Any]) -> list[dict[str, Any]]:
+        views = parsed.get("views", [])
+        if "view" in parsed and isinstance(parsed["view"], dict) and not views:
+            views = [parsed["view"]]
+
+        return [view for view in views if isinstance(view, dict)]
+
+    def _get_dimensions(self, view: dict[str, Any]) -> list[dict[str, Any]]:
+        return [
+            dimension
+            for dimension in view.get("dimensions", [])
+            if isinstance(dimension, dict)
+        ]
+
+    def _get_measures(self, view: dict[str, Any]) -> list[dict[str, Any]]:
+        return [
+            measure for measure in view.get("measures", []) if isinstance(measure, dict)
+        ]
+
     @abstractmethod
     def run(
         self,
