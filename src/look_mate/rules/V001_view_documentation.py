@@ -7,20 +7,17 @@ class V001(Rule):
 
     def run(self, parsed: dict, filename: str, source: str) -> list[LintViolation]:
         violations = []
-        views = parsed.get("views", [])
-        for view in views:
-            if not isinstance(view, dict):
-                continue
+        for view in self._get_views(parsed):
+            view_name = view.get("name", "unnamed_view")
 
-            view_name = view.get("name", "")
-            has_description = bool(view.get("description", "").strip())
-            has_label = bool(view.get("label", "").strip())
-            has_label_short = bool(view.get("label_short", "").strip())
+            has_description = bool(str(view.get("description") or "").strip())
+            has_label = bool(str(view.get("label") or "").strip())
+            has_label_short = bool(str(view.get("label_short") or "").strip())
 
             if not (has_description or has_label or has_label_short):
                 violations.append(
                     self._violation(
-                        message=f"View {view_name} should have a documentation (description or label)",
+                        message=f"View '{view_name}' should have documentation (description or label)",
                         filename=filename,
                     )
                 )
