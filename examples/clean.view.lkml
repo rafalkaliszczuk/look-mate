@@ -1,0 +1,15 @@
+view: clean_view {
+  label: "Clean View"
+  sql_table_name: my_table ;;
+
+  dimension: user_pk {
+    primary_key: yes
+    type: string
+    sql: ${TABLE}.id ;;
+  }
+
+  measure: total_amount {
+    type: sum
+    sql: ${TABLE}.amount ;;
+  }
+}
