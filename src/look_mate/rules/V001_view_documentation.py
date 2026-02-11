@@ -1,6 +1,8 @@
 from look_mate.rules.base import Rule, LintViolation
+from look_mate import register_rule
 
 
+@register_rule
 class V001(Rule):
     code = "V001"
     description = "View should have a documentation (description or label)"

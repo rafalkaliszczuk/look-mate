@@ -1,6 +1,8 @@
 from look_mate.rules.base import Rule, LintViolation
+from look_mate import register_rule
 
 
+@register_rule
 class M001(Rule):
     code = "M001"
     description = "Measure should have type specified"
