@@ -1,7 +1,9 @@
 from look_mate.rules.base import Rule, LintViolation
 import re
+from look_mate import register_rule
 
 
+@register_rule
 class D001(Rule):
     code = "D001"
     description = "Primary key dimension should follow naming convention"
