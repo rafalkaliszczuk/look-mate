@@ -1,16 +1,30 @@
 from look_mate.registry import get_all_rules
 from look_mate.rules.base import LintViolation
+from look_mate.config import resolve_config, LookMateConfig
 import lkml
-from typing import Any
+from typing import Optional
 from pathlib import Path
 
 
 class Linter:
-    def __init__(self, config: Any = None):
-        self.config = config or {}
-        self.rules = [cls() for cls in get_all_rules()]
+    def __init__(self, config: Optional[LookMateConfig | dict] = None):
+        # If config is already a LookMateConfig, use it.
+        # If it's a dict (CLI overrides), resolve it.
+        if isinstance(config, LookMateConfig):
+            self.config = config
+        else:
+            self.config = resolve_config(config)
 
-    def lint_string(self, source, filename="<string>") -> list[LintViolation]:
+        self.rules = []
+        for cls in get_all_rules():
+            rule_cfg = self.config.rules.get(cls.code)
+            # Initialize only enabled rules with their specific config
+            if rule_cfg and rule_cfg.enabled:
+                self.rules.append(cls(config=rule_cfg.model_dump()))
+
+    def lint_string(
+        self, source: str, filename: str = "<string>"
+    ) -> list[LintViolation]:
         try:
             parsed = lkml.parse(source)
         except Exception as e:

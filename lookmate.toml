@@ -1,0 +1,5 @@
+[rules.V001]
+enabled = true
+
+[rules.D001]
+pattern = "_pk$"

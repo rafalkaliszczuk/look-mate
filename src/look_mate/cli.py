@@ -2,6 +2,7 @@ import argparse
 import sys
 
 from look_mate.linter import Linter
+from look_mate.config import resolve_config
 
 # ANSI escape codes for colors and formatting
 GREEN = "\033[92m"
@@ -19,7 +20,8 @@ def main() -> int:
         print("No files provided to lint.")
         return 0
 
-    linter = Linter()
+    config = resolve_config()
+    linter = Linter(config=config)
     total_violations = 0
     files_scanned = len(args.files)
 
