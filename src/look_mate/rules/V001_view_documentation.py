@@ -1,5 +1,5 @@
 from look_mate.rules.base import Rule, LintViolation
-from look_mate import register_rule
+from look_mate.registry import register_rule
 from lkml.tree import DocumentNode
 
 
