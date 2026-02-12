@@ -1,4 +1,5 @@
 from look_mate.linter import Linter
+from look_mate.config import LookMateConfig
 
 
 def test_linter_with_valid_lookml_syntax_finds_violations():
@@ -8,7 +9,7 @@ def test_linter_with_valid_lookml_syntax_finds_violations():
     }
     """
 
-    linter = Linter()
+    linter = Linter(config=LookMateConfig())
     violations = linter.lint_string(source, filename="test.view.lkml")
 
     assert len(violations) > 0
@@ -17,7 +18,7 @@ def test_linter_with_valid_lookml_syntax_finds_violations():
 
 def test_linter_with_invalid_lookml_syntax_returns_parse_error():
     invalid_source = "view: my_view {"  # invalid lookml
-    linter = Linter()
+    linter = Linter(config=LookMateConfig())
     violations = linter.lint_string(invalid_source)
 
     assert len(violations) == 1
@@ -27,7 +28,7 @@ def test_linter_with_invalid_lookml_syntax_returns_parse_error():
 
 def test_linter_without_valid_file_path_returns_file_not_found_error():
     invalid_path = "invalid/path/to/file.lkml"
-    linter = Linter()
+    linter = Linter(config=LookMateConfig())
     violations = linter.lint_path(invalid_path)
     assert len(violations) == 1
     assert violations[0].rule_code == "L000"
