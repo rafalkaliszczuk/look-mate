@@ -25,6 +25,7 @@ class LookMateConfig(BaseModel):
         }
     )
     exclude: list[str] = Field(default_factory=list)
+    project_root: Path = Field(default_factory=Path.cwd)
 
 
 def find_config(start_path: Optional[Path] = None) -> Optional[Path]:
@@ -59,6 +60,7 @@ def resolve_config(cli_config: Optional[dict] = None) -> LookMateConfig:
 
     config_path = find_config()
     if config_path:
+        final_data["project_root"] = config_path.parent
         file_data = load_config_file(config_path)
 
         if "rules" in file_data:
