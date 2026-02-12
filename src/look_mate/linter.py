@@ -1,4 +1,4 @@
-from look_mate import get_all_rules
+from look_mate.registry import get_all_rules
 from look_mate.rules.base import LintViolation
 import lkml
 from typing import Any
