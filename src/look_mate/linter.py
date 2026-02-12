@@ -12,7 +12,7 @@ class Linter:
 
     def lint_string(self, source, filename="<string>") -> list[LintViolation]:
         try:
-            parsed = lkml.load(source)
+            parsed = lkml.parse(source)
         except Exception as e:
             return [
                 LintViolation(
@@ -34,7 +34,7 @@ class Linter:
         try:
             source = path.read_text(encoding="utf-8")
             return self.lint_string(source, filename=str(path))
-        except Exception:
+        except FileNotFoundError:
             return [
                 LintViolation(
                     rule_code="L000",

@@ -1,5 +1,6 @@
 from look_mate.rules.base import Rule, LintViolation
 from look_mate import register_rule
+from lkml.tree import DocumentNode
 
 
 @register_rule
@@ -7,20 +8,27 @@ class V001(Rule):
     code = "V001"
     description = "View should have a documentation (description or label)"
 
-    def run(self, parsed: dict, filename: str, source: str) -> list[LintViolation]:
+    def run(
+        self, parsed: DocumentNode, filename: str, source: str
+    ) -> list[LintViolation]:
         violations = []
         for view in self._get_views(parsed):
-            view_name = view.get("name", "unnamed_view")
+            view_name = view.name.value if view.name else "unnamed_view"
 
-            has_description = bool(str(view.get("description") or "").strip())
-            has_label = bool(str(view.get("label") or "").strip())
-            has_label_short = bool(str(view.get("label_short") or "").strip())
+            has_description = bool(
+                (self._get_parameter_value(view, "description") or "").strip()
+            )
+            has_label = bool((self._get_parameter_value(view, "label") or "").strip())
+            has_label_short = bool(
+                (self._get_parameter_value(view, "label_short") or "").strip()
+            )
 
             if not (has_description or has_label or has_label_short):
                 violations.append(
                     self._violation(
                         message=f"View '{view_name}' should have documentation (description or label)",
                         filename=filename,
+                        line=view.line_number,
                     )
                 )
 

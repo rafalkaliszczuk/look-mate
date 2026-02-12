@@ -1,6 +1,7 @@
 from look_mate.rules.base import Rule, LintViolation
 import re
 from look_mate import register_rule
+from lkml.tree import DocumentNode
 
 
 @register_rule
@@ -8,16 +9,21 @@ class D001(Rule):
     code = "D001"
     description = "Primary key dimension should follow naming convention"
 
-    def run(self, parsed: dict, filename: str, source: str) -> list[LintViolation]:
+    def run(
+        self, parsed: DocumentNode, filename: str, source: str
+    ) -> list[LintViolation]:
         violations = []
         for view in self._get_views(parsed):
-            view_name = view.get("name", "unnamed_view")
+            view_name = view.name.value if view.name else "unnamed_view"
             default_pattern = r"_pk$"
             pattern = self.config.get("pattern", default_pattern)
 
             for dimension in self._get_dimensions(view):
-                dimension_name = dimension.get("name", "unnamed_dimension")
-                is_pk = str(dimension.get("primary_key", "no")).lower() in (
+                dimension_name = (
+                    dimension.name.value if dimension.name else "unnamed_dimension"
+                )
+                pk_value = self._get_parameter_value(dimension, "primary_key") or "no"
+                is_pk = str(pk_value).lower() in (
                     "yes",
                     "true",
                 )
@@ -28,6 +34,7 @@ class D001(Rule):
                             self._violation(
                                 message=f"View '{view_name}': primary key dimension '{dimension_name}' does not match required pattern '{pattern}'",
                                 filename=filename,
+                                line=dimension.line_number,
                             )
                         )
         return violations

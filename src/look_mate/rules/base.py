@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Optional
+from lkml.tree import DocumentNode, BlockNode, PairNode
 
 
 @dataclass
@@ -52,34 +53,49 @@ class Rule(ABC):
             fixable=fixable,
         )
 
-    def _get_views(self, parsed: dict[str, Any]) -> list[dict[str, Any]]:
-        views = parsed.get("views", [])
-        if "view" in parsed and isinstance(parsed["view"], dict) and not views:
-            views = [parsed["view"]]
+    def _get_items_by_type(self, node: Any, item_type: str) -> list[BlockNode]:
+        """Helper to get child blocks of a specific type (e.g. 'dimension')."""
+        if not hasattr(node, "container") or not node.container:
+            return []
 
-        return [view for view in views if isinstance(view, dict)]
-
-    def _get_dimensions(self, view: dict[str, Any]) -> list[dict[str, Any]]:
         return [
-            dimension
-            for dimension in view.get("dimensions", [])
-            if isinstance(dimension, dict)
+            item
+            for item in node.container.items
+            if isinstance(item, BlockNode) and item.type.value == item_type
         ]
 
-    def _get_measures(self, view: dict[str, Any]) -> list[dict[str, Any]]:
-        return [
-            measure for measure in view.get("measures", []) if isinstance(measure, dict)
-        ]
+    def _get_views(self, parsed: DocumentNode) -> list[BlockNode]:
+        return self._get_items_by_type(parsed, "view")
+
+    def _get_dimensions(self, view: BlockNode) -> list[BlockNode]:
+        return self._get_items_by_type(view, "dimension")
+
+    def _get_measures(self, view: BlockNode) -> list[BlockNode]:
+        return self._get_items_by_type(view, "measure")
+
+    def _get_parameter(self, node: BlockNode, param_name: str) -> Optional[PairNode]:
+        """Helper to find a specific parameter (PairNode) inside a block."""
+        if not node.container:
+            return None
+        for item in node.container.items:
+            if isinstance(item, PairNode) and item.type.value == param_name:
+                return item
+        return None
+
+    def _get_parameter_value(self, node: BlockNode, param_name: str) -> Optional[str]:
+        """Helper to get the value of a parameter as a string."""
+        param = self._get_parameter(node, param_name)
+        return param.value.value if param else None
 
     @abstractmethod
     def run(
         self,
-        parsed: dict[str, Any],
+        parsed: DocumentNode,
         filename: str,
         source: str,
     ) -> list[LintViolation]:
         """
-        Run this rule on parsed LookML (lkml.load result) and optional raw source.
+        Run this rule on parsed LookML AST and optional raw source.
         Return list of violations (empty if none).
         """
         ...
