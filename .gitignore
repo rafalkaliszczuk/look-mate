@@ -13,6 +13,7 @@ htmlcov/
 
 # Workspace
 *.code-workspace
+dev/
 
 # Virtual environment
 .venv/
