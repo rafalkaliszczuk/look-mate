@@ -70,6 +70,9 @@ class Rule(ABC):
     def _get_dimensions(self, view: BlockNode) -> list[BlockNode]:
         return self._get_items_by_type(view, "dimension")
 
+    def _get_dimension_groups(self, view: BlockNode) -> list[BlockNode]:
+        return self._get_items_by_type(view, "dimension_group")
+
     def _get_measures(self, view: BlockNode) -> list[BlockNode]:
         return self._get_items_by_type(view, "measure")
 

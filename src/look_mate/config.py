@@ -20,6 +20,7 @@ class LookMateConfig(BaseModel):
     rules: dict[str, RuleConfig] = Field(
         default_factory=lambda: {
             "D001": RuleConfig(enabled=True, pattern="_pk$"),
+            "D002": RuleConfig(enabled=True, ignore_hidden=True),
             "V001": RuleConfig(enabled=True),
             "M001": RuleConfig(enabled=True),
         }

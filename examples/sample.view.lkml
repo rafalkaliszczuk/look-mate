@@ -11,6 +11,7 @@ view: sample_view {
   dimension: name {
     type: string
     sql: ${TABLE}.name ;;
+    hidden: yes
   }
 
   measure: total_amount {
