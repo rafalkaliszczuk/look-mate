@@ -3,3 +3,6 @@ enabled = true
 
 [rules.D001]
 pattern = "_pk$"
+
+[rules.D002]
+ignore_hidden = true

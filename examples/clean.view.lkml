@@ -6,10 +6,12 @@ view: clean_view {
     primary_key: yes
     type: string
     sql: ${TABLE}.id ;;
+    description: "Description"
   }
 
   measure: total_amount {
     type: sum
     sql: ${TABLE}.amount ;;
+    description: "Description"
   }
 }
