@@ -16,6 +16,7 @@ class V001(Rule):
     bad_example = """view: orders {
     # ... dimensions and measures ...
 }"""
+    config_options = {}
 
     def run(
         self, parsed: DocumentNode, filename: str, source: str

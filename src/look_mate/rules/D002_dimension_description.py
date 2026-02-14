@@ -17,6 +17,9 @@ class D002(Rule):
     type: string
     sql: ${TABLE}.status ;;
 }"""
+    config_options = {
+        "ignore_hidden": "Ignore hidden dimensions. Default is False.",
+    }
 
     def run(
         self, parsed: DocumentNode, filename: str, source: str

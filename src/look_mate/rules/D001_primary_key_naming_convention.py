@@ -20,6 +20,10 @@ class D001(Rule):
     sql: ${TABLE}.id ;;
 }"""
 
+    config_options = {
+        "pattern": "Regular expression pattern for primary key dimensions. Default is '_pk$'.",
+    }
+
     def run(
         self, parsed: DocumentNode, filename: str, source: str
     ) -> list[LintViolation]:

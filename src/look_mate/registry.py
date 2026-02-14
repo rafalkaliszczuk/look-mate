@@ -1,5 +1,8 @@
 from __future__ import annotations
 from typing import Type, TYPE_CHECKING
+import pkgutil
+import importlib
+import look_mate.rules as rules_module
 
 if TYPE_CHECKING:
     from look_mate.rules.base import Rule
@@ -19,14 +22,12 @@ def get_all_rules() -> list[Type[Rule]]:
     Returns all registered rule classes.
     Imports rules dynamically to trigger @register_rule decorators.
     """
-    # Dynamic import of rules to ensure they are registered
-    import look_mate.rules.V001_view_documentation  # noqa: F401
-    import look_mate.rules.M001_measure_type  # noqa: F401
-    import look_mate.rules.D001_primary_key_naming_convention  # noqa: F401
-    import look_mate.rules.D002_dimension_description  # noqa: F401
-    import look_mate.rules.M002_measure_description  # noqa: F401
-    import look_mate.rules.M003_measure_value_format  # noqa: F401
+    for loader, module_name, is_package in pkgutil.iter_modules(rules_module.__path__):
+        if module_name == "base":
+            continue
 
+        full_module_name = f"{rules_module.__name__}.{module_name}"
+        importlib.import_module(full_module_name)
     return _REGISTRY
 
 

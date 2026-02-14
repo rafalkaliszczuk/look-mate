@@ -15,6 +15,9 @@ class M002(Rule):
     bad_example = """measure: count_orders {
     type: count
 }"""
+    config_options = {
+        "ignore_hidden": "Ignore hidden measures. Default is False.",
+    }
 
     def run(
         self, parsed: DocumentNode, filename: str, source: str
