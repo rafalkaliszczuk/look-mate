@@ -80,6 +80,9 @@ class Rule(ABC):
     def _get_measures(self, view: BlockNode) -> list[BlockNode]:
         return self._get_items_by_type(view, "measure")
 
+    def _get_explores(self, parsed: DocumentNode) -> list[BlockNode]:
+        return self._get_items_by_type(parsed, "explore")
+
     def _get_parameter(self, node: BlockNode, param_name: str) -> Optional[PairNode]:
         """Helper to find a specific parameter (PairNode) inside a block."""
         if not node.container:
