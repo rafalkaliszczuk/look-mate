@@ -8,6 +8,17 @@ from lkml.tree import DocumentNode
 class D001(Rule):
     code = "D001"
     description = "Primary key dimension should follow naming convention"
+    explanation = "Primary keys should be clearly identifiable (e.g. by a _pk suffix) to ensure reliable joins and easy identification of unique records across different views."
+    good_example = """dimension: user_pk {
+    primary_key: yes
+    type: string
+    sql: ${TABLE}.id ;;
+}"""
+    bad_example = """dimension: user {
+    primary_key: yes
+    type: string
+    sql: ${TABLE}.id ;;
+}"""
 
     def run(
         self, parsed: DocumentNode, filename: str, source: str

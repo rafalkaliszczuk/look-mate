@@ -28,3 +28,11 @@ def get_all_rules() -> list[Type[Rule]]:
     import look_mate.rules.M003_measure_value_format  # noqa: F401
 
     return _REGISTRY
+
+
+def get_rule_by_code(code: str) -> Type[Rule] | None:
+    """Finds a rule class by its code (e.g. 'D001')."""
+    for cls in get_all_rules():
+        if cls.code == code:
+            return cls
+    return None

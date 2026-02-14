@@ -7,6 +7,14 @@ from lkml.tree import DocumentNode
 class M001(Rule):
     code = "M001"
     description = "Measure should have type specified"
+    explanation = "Measures must have a type (e.g. sum, count, average) to define how Looker should aggregate data. Without it, Looker cannot perform calculations."
+    good_example = """measure: total_revenue {
+    type: sum
+    sql: ${TABLE}.revenue ;;
+}"""
+    bad_example = """measure: total_revenue {
+    sql: ${TABLE}.revenue ;;
+}"""
 
     def run(
         self, parsed: DocumentNode, filename: str, source: str
