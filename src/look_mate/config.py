@@ -23,6 +23,7 @@ class LookMateConfig(BaseModel):
             "D002": RuleConfig(enabled=True, ignore_hidden=True),
             "V001": RuleConfig(enabled=True),
             "M001": RuleConfig(enabled=True),
+            "M002": RuleConfig(enabled=True, ignore_hidden=True),
         }
     )
     exclude: list[str] = Field(default_factory=list)
