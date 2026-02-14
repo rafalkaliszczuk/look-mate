@@ -25,5 +25,6 @@ def get_all_rules() -> list[Type[Rule]]:
     import look_mate.rules.D001_primary_key_naming_convention  # noqa: F401
     import look_mate.rules.D002_dimension_description  # noqa: F401
     import look_mate.rules.M002_measure_description  # noqa: F401
+    import look_mate.rules.M003_measure_value_format  # noqa: F401
 
     return _REGISTRY

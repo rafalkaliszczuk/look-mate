@@ -15,6 +15,7 @@ view: sample_view {
   }
 
   measure: total_amount {
+    type: sum
     sql: ${TABLE}.amount ;;
   }
 }

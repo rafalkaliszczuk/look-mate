@@ -13,5 +13,6 @@ view: clean_view {
     type: sum
     sql: ${TABLE}.amount ;;
     description: "Description"
+    value_format_name: usd
   }
 }
