@@ -24,6 +24,8 @@ class LookMateConfig(BaseModel):
             "D002": RuleConfig(enabled=True, ignore_hidden=True),
             # View rules
             "V001": RuleConfig(enabled=True),
+            "V002": RuleConfig(enabled=True),
+            "V003": RuleConfig(enabled=True),
             # Measure rules
             "M001": RuleConfig(enabled=True),
             "M002": RuleConfig(enabled=True, ignore_hidden=True),
