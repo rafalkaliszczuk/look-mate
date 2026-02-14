@@ -90,9 +90,10 @@ def main() -> int:
         print(f"\n{rule_cls.bad_example}\n")
 
         # Config options
-        print(f"\n{BOLD}{YELLOW}Config options:{RESET}")
-        for option, description in rule_cls.config_options.items():
-            print(f"  {option}: {description}")
+        if rule_cls.config_options:
+            print(f"\n{BOLD}{YELLOW}Config options:{RESET}\n")
+            for option, description in rule_cls.config_options.items():
+                print(f"  {option}: {description}")
         return 0
 
     elif args.command == "lint":
