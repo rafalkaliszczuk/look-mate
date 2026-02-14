@@ -19,11 +19,15 @@ class LookMateConfig(BaseModel):
 
     rules: dict[str, RuleConfig] = Field(
         default_factory=lambda: {
+            # Dimension rules
             "D001": RuleConfig(enabled=True, pattern="_pk$"),
             "D002": RuleConfig(enabled=True, ignore_hidden=True),
+            # View rules
             "V001": RuleConfig(enabled=True),
+            # Measure rules
             "M001": RuleConfig(enabled=True),
             "M002": RuleConfig(enabled=True, ignore_hidden=True),
+            "M003": RuleConfig(enabled=True, ignore_hidden=True),
         }
     )
     exclude: list[str] = Field(default_factory=list)
