@@ -15,6 +15,7 @@ class M001(Rule):
     bad_example = """measure: total_revenue {
     sql: ${TABLE}.revenue ;;
 }"""
+    config_options = {}
 
     def run(
         self, parsed: DocumentNode, filename: str, source: str

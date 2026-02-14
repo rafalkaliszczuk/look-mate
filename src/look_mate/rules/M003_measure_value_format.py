@@ -17,6 +17,9 @@ class M003(Rule):
     type: sum
     sql: ${TABLE}.sales ;;
 }"""
+    config_options = {
+        "ignore_hidden": "Ignore hidden measures. Default is False.",
+    }
 
     def run(
         self, parsed: DocumentNode, filename: str, source: str

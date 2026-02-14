@@ -76,15 +76,24 @@ def main() -> int:
             print(f"{RED}Unknown rule: {args.rule_code}{RESET}")
             return 1
 
+        # Explanation
         print(
             f"\n{BOLD}{MAGENTA}[{rule_cls.code}]{RESET} {BOLD}{rule_cls.description}{RESET}"
         )
         print("-" * (len(rule_cls.code) + len(rule_cls.description) + 4))
         print(f"\n{rule_cls.explanation}\n")
+
+        # Examples
         print(f"\n{BOLD}{GREEN}Good example:{RESET}")
         print(f"\n{rule_cls.good_example}\n")
         print(f"\n{BOLD}{RED}Bad example:{RESET}")
         print(f"\n{rule_cls.bad_example}\n")
+
+        # Config options
+        print(f"\n{BOLD}{YELLOW}Config options:{RESET}")
+        for option, description in rule_cls.config_options.items():
+            print(f"  {option}: {description}")
+        return 0
 
     elif args.command == "lint":
         if not args.files:
