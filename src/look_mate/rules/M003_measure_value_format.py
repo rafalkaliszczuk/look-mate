@@ -7,6 +7,16 @@ from lkml.tree import DocumentNode
 class M003(Rule):
     code = "M003"
     description = "Measure should have a value format"
+    explanation = "Numeric measures should have formatting (like currency or decimal precision) to ensure data is presented in a readable and professional way in Explore."
+    good_example = """measure: total_sales {
+    type: sum
+    value_format_name: usd
+    sql: ${TABLE}.sales ;;
+}"""
+    bad_example = """measure: total_sales {
+    type: sum
+    sql: ${TABLE}.sales ;;
+}"""
 
     def run(
         self, parsed: DocumentNode, filename: str, source: str

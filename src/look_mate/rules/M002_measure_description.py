@@ -7,6 +7,14 @@ from lkml.tree import DocumentNode
 class M002(Rule):
     code = "M002"
     description = "Measure should have a description"
+    explanation = "Measures represent calculated values. Clear descriptions are critical for business users to understand the logic behind the metrics they see in reports."
+    good_example = """measure: count_orders {
+    type: count
+    description: "Total number of orders placed by customers"
+}"""
+    bad_example = """measure: count_orders {
+    type: count
+}"""
 
     def run(
         self, parsed: DocumentNode, filename: str, source: str

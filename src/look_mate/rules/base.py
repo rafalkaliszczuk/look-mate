@@ -30,6 +30,10 @@ class Rule(ABC):
 
     code: str = ""
     description: str = ""
+    explanation: str = ""
+    good_example: str = ""
+    bad_example: str = ""
+    config_options: dict[str, str] = {}
 
     def __init__(self, config: Any = None) -> None:
         self.config = config or {}
