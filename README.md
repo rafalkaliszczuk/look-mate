@@ -1,3 +1,101 @@
-# lookml-linter
+# look-mate
 
-LookMate is your favourite LookML linter.
+A LookML linter, which catches naming issues, missing documentation, and structural mistakes before they hit production.
+
+Built on top of [`lkml`](https://github.com/joshtemple/lkml) for parsing, with a simple rule system that's easy to extend.
+
+## Install
+
+```bash
+pip install look-mate
+```
+
+Or with `uv`:
+
+```bash
+uv add look-mate
+```
+
+## Usage
+
+```bash
+look-mate lint path/to/views/
+look-mate lint single_view.view.lkml
+```
+
+To understand what a rule actually checks:
+
+```bash
+look-mate explain D001
+```
+
+Exit code is non-zero if violations are found, so it works in CI without extra config.
+
+## Rules
+
+| Code | Description |
+|------|-------------|
+| D001 | Primary key dimension must match naming pattern (default: `_pk$`) |
+| D002 | Dimensions must have a description |
+| M001 | Measures must have a type |
+| M002 | Measures must have a description |
+| M003 | Measures must have a value format |
+| N001 | Dimensions, measures, joins etc. must be snake_case |
+| V001 | Views must have a label or description |
+| V002 | One view per file |
+| V003 | One primary key per view |
+
+## Configuration
+
+Create a `lookmate.toml` in your project root:
+
+```toml
+[rules.D001]
+pattern = "_pk$"  # custom regex for your PK convention
+
+[rules.D002]
+ignore_hidden = true  # skip hidden dimensions
+
+[rules.V001]
+enabled = false  # disable a rule entirely
+```
+
+You can also put config under `[tool.lookmate]` in `pyproject.toml` if you prefer keeping everything in one place.
+
+## pre-commit
+
+```yaml
+repos:
+  - repo: https://github.com/rafalkaliszczuk/look-mate
+    rev: v0.1.0
+    hooks:
+      - id: look-mate
+```
+
+## Writing a new rule
+
+Rules live in `src/look_mate/rules/`. Each rule is a class that extends `Rule` and gets picked up automatically by the registry.
+
+```python
+from look_mate.rules.base import Rule, LintViolation
+from look_mate.registry import register_rule
+from lkml.tree import DocumentNode
+
+@register_rule
+class V004(Rule):
+    code = "V004"
+    description = "Views must have sql_table_name or derived_table defined"
+
+    def run(self, parsed: DocumentNode, filename: str, source: str) -> list[LintViolation]:
+        violations = []
+        for view in self._get_views(parsed):
+            # your logic here
+            pass
+        return violations
+```
+
+That's it. The `@register_rule` decorator handles discovery.
+
+## License
+
+MIT
