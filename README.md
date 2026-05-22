@@ -1,4 +1,4 @@
-![LookMate](assets/look-mate.png)
+# look-mate
 
 A LookML linter, which catches naming issues, missing documentation, and structural mistakes before they hit production.
 
