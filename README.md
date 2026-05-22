@@ -19,15 +19,19 @@ uv add look-mate
 ## Usage
 
 ```bash
+look-mate lint .
 look-mate lint path/to/views/
-look-mate lint single_view.view.lkml
+look-mate lint bad.view.lkml
 ```
+<img width="753" height="218" alt="image" src="https://github.com/user-attachments/assets/3a21e76a-4bac-4a56-b641-d92aa224e0e8" />
 
 To understand what a rule actually checks:
 
 ```bash
-look-mate explain D001
+look-mate explain M001
 ```
+
+<img width="1086" height="345" alt="image" src="https://github.com/user-attachments/assets/180ed6a5-59db-4cb6-924d-6c40742d742c" />
 
 Exit code is non-zero if violations are found, so it works in CI without extra config.
 
