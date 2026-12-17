@@ -32,7 +32,7 @@ def is_excluded(file_path: Path, patterns: list[str], root_path: Path) -> bool:
 
 
 def collect_files(paths: list[tuple[Path, bool]]) -> list[Path]:
-    collected_files: set[Path] = set()
+    collected_files: list[Path] = []
     for path, is_directory in paths:
         if is_directory:
 
@@ -40,13 +40,13 @@ def collect_files(paths: list[tuple[Path, bool]]) -> list[Path]:
                 raise error
 
             for directory, _, filenames in os.walk(path, onerror=raise_error):
-                collected_files.update(
+                collected_files.extend(
                     Path(directory) / name
                     for name in filenames
                     if fnmatch.fnmatch(name, "*.lkml")
                 )
         else:
-            collected_files.add(path)
+            collected_files.append(path)
     return sorted(collected_files)
 
 
