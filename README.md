@@ -73,7 +73,7 @@ You can also put config under `[tool.lookmate]` in `pyproject.toml` if you prefe
 ```yaml
 repos:
   - repo: https://github.com/rafalkaliszczuk/look-mate
-    rev: v0.1.0
+    rev: a1a65c1731d74145218fec457e621664ebc6b910
     hooks:
       - id: look-mate
 ```

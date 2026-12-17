@@ -1,5 +1,7 @@
 import argparse
+import fnmatch
 import os
+import stat
 import sys
 from pathlib import Path
 from look_mate.linter import Linter
@@ -29,11 +31,10 @@ def is_excluded(file_path: Path, patterns: list[str], root_path: Path) -> bool:
     return False
 
 
-def collect_files(paths: list[str]) -> list[Path]:
+def collect_files(paths: list[tuple[Path, bool]]) -> list[Path]:
     collected_files: set[Path] = set()
-    for path_str in paths:
-        path = Path(path_str)
-        if path.is_dir():
+    for path, is_directory in paths:
+        if is_directory:
 
             def raise_error(error: OSError) -> None:
                 raise error
@@ -42,7 +43,7 @@ def collect_files(paths: list[str]) -> list[Path]:
                 collected_files.update(
                     Path(directory) / name
                     for name in filenames
-                    if name.endswith(".lkml")
+                    if fnmatch.fnmatch(name, "*.lkml")
                 )
         else:
             collected_files.add(path)
@@ -90,15 +91,23 @@ def main() -> int:
         return 0
 
     elif args.command == "lint":
+        paths = []
         for name in args.files:
             path = Path(name)
-            if not (path.is_dir() or (path.is_file() and path.suffix == ".lkml")):
+            try:
+                mode = path.stat().st_mode
+            except OSError as error:
+                print(f"Invalid input path {name}: {error}", file=sys.stderr)
+                return 2
+            is_directory = stat.S_ISDIR(mode)
+            if not (is_directory or (stat.S_ISREG(mode) and path.suffix == ".lkml")):
                 print(f"Invalid input path: {name}", file=sys.stderr)
                 return 2
+            paths.append((path, is_directory))
 
         config = resolve_config()
         try:
-            candidates = collect_files(args.files)
+            candidates = collect_files(paths)
         except OSError as error:
             print(f"Cannot discover files: {error}", file=sys.stderr)
             return 2
@@ -106,11 +115,12 @@ def main() -> int:
             print("No LookML files found.", file=sys.stderr)
             return 2
 
-        files_to_lint = [
-            file
-            for file in candidates
-            if not is_excluded(file, config.exclude, config.project_root)
-        ]
+        selected: dict[str, Path] = {}
+        for file in candidates:
+            if not is_excluded(file, config.exclude, config.project_root):
+                identity = os.path.normcase(os.path.realpath(file))
+                selected.setdefault(identity, file)
+        files_to_lint = list(selected.values())
         if not files_to_lint:
             print("All discovered LookML files were excluded by configuration.")
             return 0

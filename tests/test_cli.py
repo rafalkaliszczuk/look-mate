@@ -46,8 +46,14 @@ def test_missing_arguments_help_and_explain():
         result = run_cli(*args)
         assert result.returncode == 2
         assert "usage:" in result.stderr
-    for args in [("--help",), ("lint", "--help"), ("explain", "M001")]:
-        assert run_cli(*args).returncode == 0
+    for args in [("--help",), ("lint", "--help")]:
+        result = run_cli(*args)
+        assert result.returncode == 0
+        assert "usage:" in result.stdout
+    result = run_cli("explain", "M001")
+    assert result.returncode == 0
+    assert "M001" in result.stdout
+    assert "Measure should have type specified" in result.stdout
 
 
 def test_empty_directory_and_wrong_file_type(tmp_path):
@@ -67,6 +73,20 @@ def test_excluded_files_are_not_empty_discovery(tmp_path):
     missing = run_cli("lint", tmp_path / "missing.lkml", cwd=tmp_path)
     assert missing.returncode == 2
     assert "missing.lkml" in missing.stderr
+
+
+def test_path_metadata_error_names_input():
+    path = "x" * 1024 + ".lkml"
+    result = run_cli("lint", path)
+    assert result.returncode == 2
+    assert path in result.stderr
+
+
+def test_duplicate_paths_scan_once():
+    relative = Path("examples/clean.view.lkml")
+    result = run_cli("lint", relative, ROOT / relative)
+    assert result.returncode == 0
+    assert "checked 1 files" in result.stdout
 
 
 def test_unreadable_content_is_an_input_error(tmp_path):
