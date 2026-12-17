@@ -30,7 +30,7 @@ def is_excluded(file_path: Path, patterns: list[str], root_path: Path) -> bool:
 
 
 def collect_files(paths: list[str]) -> list[Path]:
-    collected_files = set()
+    collected_files: set[Path] = set()
     for path_str in paths:
         path = Path(path_str)
         if path.is_dir():
