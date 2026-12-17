@@ -6,6 +6,8 @@ Built on top of [`lkml`](https://github.com/joshtemple/lkml) for parsing, with a
 
 ## Install
 
+Python 3.11 or newer is required.
+
 ```bash
 pip install look-mate
 ```
@@ -33,7 +35,7 @@ look-mate explain M001
 
 <img width="1086" height="345" alt="image" src="https://github.com/user-attachments/assets/180ed6a5-59db-4cb6-924d-6c40742d742c" />
 
-Exit code is non-zero if violations are found, so it works in CI without extra config.
+`lint` exits with 0 for a clean scan or when configuration excludes all discovered files, 1 for LookML violations, and 2 for invalid input, no discovered files, or a read error. A missing input path is an error even when other paths are valid.
 
 ## Rules
 
