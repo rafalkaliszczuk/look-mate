@@ -70,10 +70,12 @@ You can also put config under `[tool.lookmate]` in `pyproject.toml` if you prefe
 
 ## pre-commit
 
+After the hook fix is merged, replace the placeholder with a published commit SHA containing it. No release tag is required.
+
 ```yaml
 repos:
   - repo: https://github.com/rafalkaliszczuk/look-mate
-    rev: a1a65c1731d74145218fec457e621664ebc6b910
+    rev: <published-commit-sha>
     hooks:
       - id: look-mate
 ```

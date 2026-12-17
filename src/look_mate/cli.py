@@ -118,7 +118,7 @@ def main() -> int:
         selected: dict[str, Path] = {}
         for file in candidates:
             if not is_excluded(file, config.exclude, config.project_root):
-                identity = os.path.normcase(os.path.realpath(file))
+                identity = os.path.realpath(file)
                 selected.setdefault(identity, file)
         files_to_lint = list(selected.values())
         if not files_to_lint:
