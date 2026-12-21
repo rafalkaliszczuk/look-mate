@@ -18,7 +18,7 @@ class M003(Rule):
     sql: ${TABLE}.sales ;;
 }"""
     config_options = {
-        "ignore_hidden": "Ignore hidden measures. Default is False.",
+        "ignore_hidden": "Ignore measures hidden by the view or field.",
     }
 
     def run(

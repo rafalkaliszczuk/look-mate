@@ -5,7 +5,7 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-from look_mate.config import resolve_config
+from look_mate.config import LookMateConfig, resolve_config
 from look_mate.linter import Linter
 from look_mate.registry import get_rule_by_code
 
@@ -91,6 +91,12 @@ def collect_files(
     return list(files.values()), bool(candidates)
 
 
+def _format_config_value(value: object) -> str:
+    if isinstance(value, bool):
+        return str(value).lower()
+    return str(value)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="LookMate Linter")
     subparsers = parser.add_subparsers(dest="command", help="Commands", required=True)
@@ -127,10 +133,20 @@ def main() -> int:
         print(f"\n{rule_cls.bad_example}\n")
 
         # Config options
+        defaults = LookMateConfig().rules.get(rule_cls.code)
+        default_values = defaults.model_dump() if defaults else {}
+        activation = default_values.get("enabled", "not configured")
+        print("\nActivation policy:")
+        print(f"  enabled: {_format_config_value(activation)} (built-in default)")
+
         if rule_cls.config_options:
             print(f"\n{BOLD}{YELLOW}Config options:{RESET}\n")
             for option, description in rule_cls.config_options.items():
-                print(f"  {option}: {description}")
+                value = default_values.get(option, "not set")
+                print(
+                    f"  {option}: {_format_config_value(value)} "
+                    f"(built-in default) — {description}"
+                )
         return 0
 
     if args.command == "lint":

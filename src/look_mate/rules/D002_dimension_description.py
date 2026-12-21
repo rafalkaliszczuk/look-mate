@@ -18,7 +18,7 @@ class D002(Rule):
     sql: ${TABLE}.status ;;
 }"""
     config_options = {
-        "ignore_hidden": "Ignore hidden dimensions. Default is False.",
+        "ignore_hidden": "Ignore dimensions hidden by the view or field.",
     }
 
     def run(
