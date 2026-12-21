@@ -62,6 +62,10 @@ jobs:
           key: pre-commit-3|${{ env.pythonLocation }}|${{ hashFiles('.pre-commit-config.yaml') }}
 
       - name: Run pre-commit
-        run: |
-          python -m pip install pre-commit==4.7.0
-          pre-commit run --all-files --show-diff-on-failure --color=always
+        run: python -m pip install pre-commit==4.7.0
+
+      - name: Test the distributed hook in a consumer repository
+        run: sh tests/pre_commit_consumer.sh
+
+      - name: Run repository pre-commit hooks
+        run: pre-commit run --all-files --show-diff-on-failure --color=always

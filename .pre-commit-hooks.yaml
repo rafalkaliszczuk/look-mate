@@ -1,6 +1,6 @@
 - id: look-mate
   name: LookMate
   description: LookMate linter
-  entry: look-mate
+  entry: look-mate lint
   language: python
   files: \.lkml$
