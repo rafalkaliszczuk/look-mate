@@ -1,0 +1,125 @@
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+CLEAN = Path("examples/clean.view.lkml")
+BAD = Path("examples/bad.view.lkml")
+
+
+def run_cli(*args, cwd=ROOT):
+    return subprocess.run(
+        [sys.executable, "-m", "look_mate.cli", *args],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+
+
+def assert_input_error(result, path):
+    assert result.returncode == 2
+    assert str(path) in result.stderr
+    assert "Traceback" not in result.stderr
+    assert "All good" not in result.stdout
+    assert "checked" not in result.stdout
+
+
+@pytest.mark.parametrize("args", [(), ("lint",)])
+def test_missing_arguments_are_usage_errors(args):
+    result = run_cli(*args)
+    assert result.returncode == 2
+    assert "usage:" in result.stderr
+
+
+@pytest.mark.parametrize("args", [("--help",), ("lint", "--help"), ("explain", "M001")])
+def test_help_and_explain_still_succeed(args):
+    result = run_cli(*args)
+    assert result.returncode == 0
+    assert ("M001" if "explain" in args else "usage:") in result.stdout
+
+
+@pytest.mark.parametrize("other", [(), (CLEAN,), (BAD,)])
+def test_missing_input_takes_precedence(tmp_path, other):
+    missing = tmp_path / "missing.view.lkml"
+    result = run_cli("lint", *other, missing)
+    assert_input_error(result, missing)
+    assert "M001" not in result.stdout
+
+
+@pytest.mark.parametrize(
+    "path", ["README.md", "x" * 1024 + ".lkml", r"missing\file.lkml"]
+)
+def test_invalid_input_names_the_path(path):
+    assert_input_error(run_cli("lint", path), path)
+
+
+def test_unreadable_content_in_mixed_input(tmp_path):
+    broken = tmp_path / "broken.lkml"
+    broken.write_bytes(b"\xff")
+    assert_input_error(run_cli("lint", broken, CLEAN), broken)
+
+
+@pytest.mark.parametrize("directory", [False, True])
+def test_permission_denied_in_mixed_input(tmp_path, directory):
+    denied = tmp_path / "private.lkml"
+    if directory:
+        denied.mkdir()
+    else:
+        denied.touch()
+    denied.chmod(0)
+    try:
+        if os.access(denied, os.R_OK):
+            pytest.skip("This user can still read the restricted path")
+        assert_input_error(run_cli("lint", CLEAN, denied), denied)
+        if not directory:
+            (tmp_path / "lookmate.toml").write_text('exclude = ["*.lkml"]\n')
+            assert_input_error(run_cli("lint", denied, cwd=tmp_path), denied)
+    finally:
+        denied.chmod(0o700)
+
+
+def test_empty_directory_reports_zero_files(tmp_path):
+    result = run_cli("lint", tmp_path)
+    assert result.returncode == 0
+    assert "checked 0 files" in result.stdout
+    assert "No LookML files found" in result.stdout
+    assert "All good" not in result.stdout
+
+
+def test_exclusions_use_project_root_from_subdirectory(tmp_path):
+    (tmp_path / "lookmate.toml").write_text('exclude = ["views/*.lkml"]\n')
+    views = tmp_path / "views"
+    views.mkdir()
+    excluded = views / "excluded.lkml"
+    excluded.write_text((ROOT / BAD).read_text())
+
+    for path in (excluded.name, excluded, ".", ".."):
+        result = run_cli("lint", path, cwd=views)
+        assert result.returncode == 0
+        assert "checked 0 files" in result.stdout
+        assert "excluded" in result.stdout
+        assert "All good" not in result.stdout
+
+    missing = "missing.lkml"
+    assert_input_error(run_cli("lint", missing, cwd=views), missing)
+
+
+def test_relative_and_absolute_inputs_count_once():
+    result = run_cli("lint", CLEAN, ROOT / CLEAN)
+    assert result.returncode == 0
+    assert "checked 1 files" in result.stdout
+
+
+def test_overlapping_directories_report_each_violation_once(tmp_path):
+    views = tmp_path / "views"
+    views.mkdir()
+    (views / BAD.name).write_text((ROOT / BAD).read_text())
+    (tmp_path / CLEAN.name).write_text((ROOT / CLEAN).read_text())
+    result = run_cli("lint", ".", views, "views/../views", cwd=tmp_path)
+    assert result.returncode == 1
+    assert result.stdout.count("[M001]") == 1
+    assert "across 2 files" in result.stderr
