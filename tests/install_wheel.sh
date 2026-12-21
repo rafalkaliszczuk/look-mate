@@ -43,6 +43,11 @@ for python_version in 3.11 3.12; do
     test "$clean_status" -eq 0
     test "$bad_status" -eq 1
     test "$explain_status" -eq 0
+
+    "$env_dir/bin/python" "$repo_root/tests/wheel_regression.py" \
+      "$cli" \
+      "$repo_root/tests/fixtures/issue31/users_before.view.lkml" \
+      "$repo_root/tests/fixtures/issue31/users_second_primary_key.view.lkml"
   )
 done
 
