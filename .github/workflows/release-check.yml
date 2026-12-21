@@ -1,0 +1,55 @@
+name: Release candidate verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_ref:
+        description: Full commit SHA of the candidate to verify
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.candidate_ref }}
+          persist-credentials: false
+
+      - name: Require the exact candidate commit
+        env:
+          CANDIDATE_REF: ${{ inputs.candidate_ref }}
+        run: |
+          printf '%s\n' "$CANDIDATE_REF" | grep -Eq '^[0-9a-f]{40}$'
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_REF"
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Run repository checks
+        run: |
+          uv sync --locked --group dev --python 3.12
+          make check-fast
+
+      - name: Install supported Python versions
+        run: uv python install 3.11 3.12
+
+      - name: Build and verify wheel and source distribution
+        env:
+          CANDIDATE_REF: ${{ inputs.candidate_ref }}
+        run: sh tests/release_check.sh "$CANDIDATE_REF"
+
+      - name: Verify the consumer hook pinned to the candidate commit
+        run: |
+          uv tool run --from pre-commit==4.7.0 pre-commit --version
+          uv tool run --from pre-commit==4.7.0 sh tests/pre_commit_consumer.sh
