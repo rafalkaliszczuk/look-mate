@@ -1,228 +1,202 @@
 # look-mate
 
-A LookML linter, which catches naming issues, missing documentation, and structural mistakes before they hit production.
+Look Mate is a local linter for LookML. It reports naming, documentation and
+structural findings without connecting to a Looker instance or querying data.
 
-Built on top of [`lkml`](https://github.com/joshtemple/lkml) for parsing, with a simple rule system that's easy to extend.
+## Quickstart
 
-## Install
+You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). These steps
+run the CLI from this Git checkout, so they do not depend on a PyPI release.
 
-```bash
-pip install look-mate
+```sh
+git clone https://github.com/rafalkaliszczuk/look-mate.git
+cd look-mate
+uv sync --locked --no-dev --python 3.11
 ```
 
-Or with `uv`:
+Create a small LookML file with one missing measure type:
 
-```bash
-uv add look-mate
+```sh
+cat > orders.view.lkml <<'LKML'
+view: orders {
+  label: "Orders"
+  sql_table_name: orders ;;
+  measure: order_count {
+    description: "Number of orders"
+    sql: ${TABLE}.id ;;
+  }
+}
+LKML
 ```
 
-## Usage
+Lint the file. The command reports `[M001]`, `measure 'order_count' should have`
+`type specified`, and exits with status `1` because it found a violation.
+The finding should be on line 4:
 
-```bash
-look-mate lint .
-look-mate lint path/to/views/
-look-mate lint bad.view.lkml
-look-mate lint --format json .
-```
-<img width="753" height="218" alt="image" src="https://github.com/user-attachments/assets/3a21e76a-4bac-4a56-b641-d92aa224e0e8" />
-
-To understand what a rule actually checks:
-
-```bash
-look-mate explain M001
+```text
+[M001] View 'orders': measure 'order_count' should have type specified
 ```
 
-<img width="1086" height="345" alt="image" src="https://github.com/user-attachments/assets/180ed6a5-59db-4cb6-924d-6c40742d742c" />
+```sh
+.venv/bin/look-mate lint orders.view.lkml
+```
 
-`look-mate lint` requires at least one `.lkml` file or directory. It checks each
-file once, even when paths overlap. Exclusion patterns are matched against paths
-relative to the project root.
+Ask the CLI what M001 checks and review its good and bad examples:
 
-| Exit code | Meaning |
-|-----------|---------|
-| 0 | No violations. If no LookML files were found or all were excluded, the command reports zero files checked and explains why. |
-| 1 | At least one lint finding was found. |
-| 2 | Analysis failed, a path was invalid or unreadable, or configuration was invalid. A failed input takes precedence over findings in other files. |
+```sh
+.venv/bin/look-mate explain M001
+```
 
-### JSON output
+Add `type: count` and `value_format_name: decimal_0` inside the `order_count`
+measure, then lint the same file again. It now exits with status `0`.
 
-`look-mate lint --format json` writes one JSON document to standard output.
-The versioned contract uses `schema_version: 1` and contains `status`, scan
-`counts`, `findings`, `skipped_checks`, `errors`, and `notices`. Each diagnostic
-has a `rule`, project-relative `path`, `line`, `line_end`, and `message`. The
-rule or location is `null` when it is unavailable; configuration and input
-errors have a `null` rule. Paths outside the project root are represented with
-leading `..` segments. Diagnostics are sorted by path, location, rule, and
-message. The document has no timestamps or terminal formatting.
-
-```json
-{
-  "schema_version": 1,
-  "status": "findings",
-  "counts": {
-    "files_scanned": 1,
-    "findings": 1,
-    "skipped_checks": 0,
-    "errors": 0
-  },
-  "findings": [
-    {
-      "rule": "M001",
-      "path": "views/orders.view.lkml",
-      "line": 4,
-      "line_end": null,
-      "message": "View 'orders': measure 'order_count' should have type specified"
-    }
-  ],
-  "skipped_checks": [],
-  "errors": [],
-  "notices": []
+```lookml
+measure: order_count {
+  description: "Number of orders"
+  type: count
+  value_format_name: decimal_0
+  sql: ${TABLE}.id ;;
 }
 ```
 
-Exit code `0` means no findings or analysis errors; skipped checks remain
-visible in the document. Exit code `1` means findings were reported. Exit code
-`2` means analysis failed, including a LookML parser error, invalid
-configuration, or an invalid/unreadable input. Error status takes precedence
-when a run also has findings.
+Run the same lint command again to confirm the file is clean:
+
+```sh
+.venv/bin/look-mate lint orders.view.lkml # exit status 0 after the correction
+```
+
+The repository also includes a deliberately invalid sample and a clean sample:
+
+```sh
+.venv/bin/look-mate lint examples/bad.view.lkml   # findings; exit status 1
+.venv/bin/look-mate lint examples/clean.view.lkml # clean; exit status 0
+```
+
+## What gets checked
+
+`lint` accepts one or more `.lkml` files or directories. It checks the full
+contents of every selected file, even if only one line changed. It does not
+compare files with Git history and cannot tell which findings are new. To
+review new findings, compare the diagnostics with a run on the base revision
+or use another Git-aware workflow. Overlapping paths are checked once.
+
+The linter parses each file independently. It does not resolve dependencies
+between files, inherited LookML properties, refinements or model-wide
+relationships. Checks that need inherited context can be skipped and reported
+when a view uses `extends` or is a refinement. Look Mate does not connect to
+Looker, validate a model against a Looker instance, or execute SQL against a
+database.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | No findings or analysis errors. Checks skipped because context is incomplete are reported. No files found or all files excluded also returns `0` with an explanation. |
+| `1` | At least one lint finding was reported. |
+| `2` | Analysis failed because configuration or input was invalid/unreadable, or LookML parsing failed. Errors take precedence over findings from other files. |
+
+## JSON output
+
+Pass `--format json` to write one JSON document to standard output. The
+versioned contract has `schema_version: 1` and includes `status`, `counts`,
+`findings`, `skipped_checks`, `errors` and `notices`. `status` is `passed`,
+`findings` or `error`. `counts` contains integer values for `files_scanned`,
+`findings`, `skipped_checks` and `errors`. `findings`, `skipped_checks` and
+`errors` are arrays of diagnostics; `notices` is an array of strings for
+scan-level information such as no files found or all files excluded.
+
+Each diagnostic has `rule`, project-relative `path`, `line`, `line_end` and
+`message`. Rule codes and locations are `null` when unavailable; input and
+configuration errors use a `null` rule. Paths outside the project root have
+leading `..` segments. Diagnostics are sorted by path, location, rule and
+message. Output has no timestamps or terminal formatting.
+
+```sh
+.venv/bin/look-mate lint --format json examples/bad.view.lkml
+```
+
+JSON uses the same exit codes as text output: `0` for a clean analysis, `1`
+for findings, and `2` for analysis errors. Error status takes precedence when
+the same run contains findings. Skipped checks remain visible in the report.
 
 ## Rules
 
 | Code | Description |
-|------|-------------|
-| D001 | Primary key dimension must match naming pattern (default: `_pk$`) |
-| D002 | Dimensions must have a description |
-| M001 | Measures must have a type |
-| M002 | Measures must have a description |
-| M003 | Measures must have a value format |
-| N001 | Dimensions, measures, joins etc. must be snake_case |
-| V001 | Views must have a label or description |
-| V002 | One view per file |
-| V003 | One primary key per view |
+| --- | --- |
+| D001 | Primary key dimension must match a naming pattern (default: `_pk$`). |
+| D002 | Dimensions must have a description. |
+| M001 | Measures must have a type. |
+| M002 | Measures must have a description. |
+| M003 | Numeric measures must have a value format. |
+| N001 | Dimensions, measures, joins and other named blocks must be snake_case. |
+| V001 | Views must have a label or description. |
+| V002 | One view per file. |
+| V003 | One primary key per view. |
 
 ## Configuration
 
-Create a `lookmate.toml` in your project root:
+Look Mate searches upward from the current directory for `lookmate.toml` or
+`pyproject.toml`. Put project settings in `lookmate.toml`:
 
 ```toml
 exclude = ["generated/*.lkml"]
 
 [rules.D001]
-pattern = "_pk$"  # custom regex for your PK convention
+pattern = "_pk$"
 
 [rules.D002]
-ignore_hidden = true  # skip hidden dimensions and dimension groups
+ignore_hidden = true
 
 [rules.V001]
-enabled = false  # disable a rule entirely
+enabled = false
 ```
 
-D002, M002 and M003 skip hidden fields by default. A field's `hidden: yes` or `hidden: no` overrides the view's `fields_hidden_by_default` setting. Fields are visible when both settings are absent. Set `ignore_hidden = false` for a rule to check all fields it covers.
+You can put the same settings under `[tool.lookmate]` in `pyproject.toml`.
+Unknown rule codes or options, values with the wrong type, malformed TOML and
+invalid D001 regular expressions are reported as configuration errors and
+return exit code `2`.
 
-### Partial model context
+D002, M002 and M003 skip hidden fields by default. A field's `hidden: yes` or
+`hidden: no` overrides the view's `fields_hidden_by_default` setting. Fields
+are visible when both settings are absent. Set `ignore_hidden = false` to
+check all fields covered by a rule.
 
-The linter parses each file without resolving the full LookML model. In a view
-refinement (`view: +orders`) or a view that uses `extends`, inherited properties
-may be defined in another file. Look Mate reports the checks it skips for this
-incomplete context and why, instead of treating an absent local property as a
-definite violation. Checks based on local declarations, such as primary-key
-naming, still run. Full dependency resolution is outside this release.
+## pre-commit hook
 
-You can also put config under `[tool.lookmate]` in `pyproject.toml` if you prefer keeping everything in one place.
+The hook checks selected `.lkml` files, including their full contents. It does
+not compare a file with a Git base or limit diagnostics to changed lines.
 
-Look Mate validates configuration before linting files. Unknown rule codes or options, values with the wrong type, malformed TOML, and invalid D001 regular expressions report the configuration file and return exit code 2.
-
-## pre-commit
+To try the hook from a local Look Mate checkout, first copy the full commit ID
+printed by `git -C /path/to/look-mate rev-parse HEAD` into `rev` below and use
+the path to that checkout as `repo`:
 
 ```yaml
 repos:
-  - repo: https://github.com/rafalkaliszczuk/look-mate
-    rev: v0.1.0
+  - repo: /path/to/look-mate
+    rev: <paste-the-40-character-commit-id-here>
     hooks:
       - id: look-mate
 ```
 
-The hook lints the full contents of each selected `.lkml` file. It does not
-compare files with a Git base or limit diagnostics to changed lines.
-
-## Writing a new rule
-
-Rules live in `src/look_mate/rules/`. Each rule is a class that extends `Rule` and gets picked up automatically by the registry.
-
-```python
-from look_mate.rules.base import Rule, LintViolation
-from look_mate.registry import register_rule
-from lkml.tree import DocumentNode
-
-@register_rule
-class V004(Rule):
-    code = "V004"
-    description = "Views must have sql_table_name or derived_table defined"
-
-    def run(self, parsed: DocumentNode, filename: str, source: str) -> list[LintViolation]:
-        violations = []
-        for view in self._get_views(parsed):
-            # your logic here
-            pass
-        return violations
-```
-
-That's it. The `@register_rule` decorator handles discovery.
-
-## Contributor checks
-
-From the repository root, use `uv` and Make on a POSIX system. Set up the
-local `.venv` once and repeat setup when the lockfile changes. This step
-may need network access. Python 3.11 and 3.12 are tested in CI.
+The path form is for a local checkout and is not portable to other machines.
+For a shared configuration, use the repository URL with a real immutable
+commit or published tag. Do not use an unreleased or placeholder tag. After
+adding the hook to `.pre-commit-config.yaml`, run the pinned pre-commit CLI
+with `uv` and install the Git hook:
 
 ```sh
-uv sync --locked --group dev --python 3.11
+uv tool run --from pre-commit==4.7.0 pre-commit install
+uv tool run --from pre-commit==4.7.0 pre-commit run --all-files
 ```
 
-After each edit, run the same command as CI.
+The first run may need network access to install pre-commit and its hook
+environments. These commands do not add pre-commit to Look Mate's runtime
+dependencies.
 
-```sh
-make check-fast
-```
+## Contributing
 
-This runs pinned Ruff lint and format checks followed by all pytest tests
-under `tests/`, including new CLI contract tests as they land. It uses
-`.venv` directly, needs no network or Looker credentials, installs nothing
-and leaves source files unchanged. Tests can use temporary files.
-
-On failure, the command exits nonzero and prints the target to rerun.
-Use `make check-lint`, `make check-format` or `make check-tests`. For one
-test, pass its reported node ID to pytest, for example
-`.venv/bin/python -m pytest tests/test_config.py::test_resolve_config_defaults`.
-
-CI also runs `sh tests/check_fast.sh` against a temporary project to verify
-failure handling. A separate integration job installs the wheel in a clean
-environment and runs the external pre-commit hooks.
-
-### Measuring the feedback loop
-
-Run one warm-up, then time ten complete invocations including process startup.
-Report the median and slowest run separately from pass/fail results. If the
-median repeatedly increases on the same machine, time each target separately
-to find the slowdown. A single slow run does not fail CI.
-
-```sh
-.venv/bin/python - <<'PY'
-import statistics
-import subprocess
-import time
-
-def check():
-    start = time.perf_counter()
-    subprocess.run(["make", "check-fast"], check=True)
-    return time.perf_counter() - start
-
-check()
-times = [check() for _ in range(10)]
-print("Seconds:", [round(t, 3) for t in times])
-print(f"Median {statistics.median(times):.3f}s, slowest {max(times):.3f}s")
-PY
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md) for developer setup, fast checks and
+instructions for adding and activating a rule.
 
 ## License
 
