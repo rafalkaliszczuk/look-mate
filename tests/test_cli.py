@@ -114,6 +114,26 @@ def test_relative_and_absolute_inputs_count_once():
     assert "checked 1 files" in result.stdout
 
 
+def test_case_variants_follow_the_filesystem(tmp_path):
+    original = tmp_path / "views" / "orders.lkml"
+    variant = tmp_path / "VIEWS" / "orders.lkml"
+    original.parent.mkdir()
+    original.write_text((ROOT / BAD).read_text())
+    if not variant.exists():
+        variant.parent.mkdir()
+        variant.write_text((ROOT / BAD).read_text())
+    same_file = original.samefile(variant)
+
+    result = run_cli("lint", "views/orders.lkml", variant, cwd=tmp_path)
+    assert result.returncode == 1
+    assert result.stdout.count("[M001]") == (1 if same_file else 2)
+
+    (tmp_path / "lookmate.toml").write_text('exclude = ["views/*.lkml"]\n')
+    result = run_cli("lint", variant, cwd=tmp_path)
+    assert result.returncode == (0 if same_file else 1)
+    assert ("excluded" if same_file else "[M001]") in result.stdout
+
+
 def test_overlapping_directories_report_each_violation_once(tmp_path):
     views = tmp_path / "views"
     views.mkdir()

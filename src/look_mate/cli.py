@@ -1,12 +1,12 @@
 import argparse
-import fnmatch
 import os
 import stat
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
-from look_mate.linter import Linter
 from look_mate.config import resolve_config
+from look_mate.linter import Linter
 from look_mate.registry import get_rule_by_code
 
 # ANSI escape codes for colors and formatting
@@ -19,48 +19,76 @@ YELLOW = "\033[93m"
 MAGENTA = "\033[95m"
 
 
+def _case_insensitive(path: Path) -> bool:
+    # A macOS volume can accept different spellings that resolve() preserves.
+    alias = path.with_name(path.name.swapcase())
+    try:
+        return alias.name != path.name and path.samefile(alias)
+    except OSError:
+        return False
+
+
+def _is_lookml(path: Path) -> bool:
+    return path.name.endswith(".lkml") or (
+        path.name.lower().endswith(".lkml") and _case_insensitive(path)
+    )
+
+
 def is_excluded(file_path: Path, patterns: list[str], root_path: Path) -> bool:
+    if not patterns:
+        return False
     try:
         rel_path = file_path.relative_to(root_path)
     except ValueError:
         rel_path = file_path
 
-    for pattern in patterns:
-        if rel_path.match(pattern):
-            return True
-
+    if any(rel_path.match(pattern) for pattern in patterns):
+        return True
+    folded = Path(str(rel_path).casefold())
+    if any(folded.match(pattern.casefold()) for pattern in patterns):
+        return _case_insensitive(file_path)
     return False
 
 
-def collect_files(paths: list[str]) -> dict[Path, Path]:
-    """Map resolved paths to a stable input spelling for diagnostics."""
-
+def _walk_lookml(directory: str) -> Iterator[Path]:
     def raise_error(error: OSError) -> None:
         raise error
 
+    for folder, _, filenames in os.walk(directory, onerror=raise_error):
+        parent = Path(folder)
+        for name in filenames:
+            path = parent / name
+            if _is_lookml(path):
+                yield path
+
+
+def collect_files(
+    paths: list[str], exclude_patterns: list[str], root_path: Path
+) -> tuple[list[Path], bool]:
+    """Return unique files and whether any LookML candidates were found."""
     candidates: set[Path] = set()
     for name in paths:
         if stat.S_ISDIR(os.stat(name).st_mode):
-            for directory, _, filenames in os.walk(name, onerror=raise_error):
-                candidates.update(
-                    Path(directory) / filename
-                    for filename in fnmatch.filter(filenames, "*.lkml")
-                )
+            candidates.update(_walk_lookml(name))
         else:
             path = Path(name)
-            if not path.match("*.lkml"):
+            if not _is_lookml(path):
                 raise ValueError(f"Expected a .lkml file or directory: {name}")
             # Explicit paths must be accessible even if excluded from linting.
             if not os.access(path, os.R_OK):
                 raise ValueError(f"Cannot read file: {name}")
             candidates.add(path)
 
-    files: dict[Path, Path] = {}
+    files: dict[tuple[int, int] | Path, Path] = {}
     for path in sorted(candidates):
-        if not stat.S_ISREG(path.stat().st_mode):
+        info = path.stat()
+        if not stat.S_ISREG(info.st_mode):
             raise ValueError(f"Expected a regular file: {path}")
-        files.setdefault(path.resolve(), path)
-    return files
+        resolved = path.resolve()
+        if not is_excluded(resolved, exclude_patterns, root_path):
+            identity = (info.st_dev, info.st_ino) if info.st_ino else resolved
+            files.setdefault(identity, path)
+    return list(files.values()), bool(candidates)
 
 
 def main() -> int:
@@ -108,7 +136,9 @@ def main() -> int:
     if args.command == "lint":
         config = resolve_config()
         try:
-            candidates = collect_files(args.files)
+            files_to_lint, found = collect_files(
+                args.files, config.exclude, config.project_root
+            )
         except OSError as error:
             print(f"Cannot access {error.filename}: {error.strerror}", file=sys.stderr)
             return 2
@@ -116,16 +146,10 @@ def main() -> int:
             print(f"Invalid input: {error}", file=sys.stderr)
             return 2
 
-        files_to_lint = [
-            path
-            for resolved, path in candidates.items()
-            if not is_excluded(resolved, config.exclude, config.project_root)
-        ]
-
         if not files_to_lint:
             reason = (
                 "All LookML files were excluded by configuration."
-                if candidates
+                if found
                 else "No LookML files found."
             )
             print(f"LookMate checked 0 files. {reason}")
