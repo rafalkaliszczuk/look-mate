@@ -42,6 +42,15 @@ def test_help_and_explain_still_succeed(args):
     assert ("M001" if "explain" in args else "usage:") in result.stdout
 
 
+@pytest.mark.parametrize("rule_code", ["D002", "M002", "M003"])
+def test_explain_shows_builtin_activation_and_hidden_field_defaults(rule_code):
+    result = run_cli("explain", rule_code)
+
+    assert result.returncode == 0
+    assert "enabled: true (built-in default)" in result.stdout
+    assert "ignore_hidden: true (built-in default)" in result.stdout
+
+
 def test_explain_m003_documents_supported_types_and_examples():
     result = run_cli("explain", "M003")
     assert result.returncode == 0

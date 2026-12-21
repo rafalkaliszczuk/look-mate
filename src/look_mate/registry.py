@@ -12,8 +12,17 @@ _REGISTRY: list[Type[Rule]] = []
 
 def register_rule(cls: Type[Rule]) -> Type[Rule]:
     """Decorator to register a rule class."""
-    if cls not in _REGISTRY:
-        _REGISTRY.append(cls)
+    if cls in _REGISTRY:
+        return cls
+
+    for registered in _REGISTRY:
+        if registered.code == cls.code:
+            raise ValueError(
+                f"Duplicate rule code '{cls.code}' for "
+                f"{registered.__name__} and {cls.__name__}"
+            )
+
+    _REGISTRY.append(cls)
     return cls
 
 
