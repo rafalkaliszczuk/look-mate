@@ -74,6 +74,15 @@ def main() -> None:
         assert bad_report["status"] == "findings"
         assert bad_report["findings"]
 
+        broken_path = cwd / "broken.view.lkml"
+        broken_path.write_text("view: okay {}\n\nview: broken {", encoding="utf-8")
+        parser_error = run(cli, cwd, "lint", "--format", "json", broken_path.name)
+        assert parser_error.returncode == 2
+        parser_report = read_json(parser_error)
+        assert parser_report["status"] == "error"
+        assert parser_report["errors"]
+        assert parser_report["errors"][0]["rule"] == "L000"
+
         explain = run(cli, cwd, "explain", "M001")
         assert explain.returncode == 0, explain.stderr
         assert "M001" in explain.stdout

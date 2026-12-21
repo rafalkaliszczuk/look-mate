@@ -14,12 +14,13 @@ It does not publish packages or create tags or GitHub Releases.
    artifact is installed in its own temporary environment on Python 3.11 and
    3.12, outside the source tree.
 4. Confirm the workflow checks the documented clean and violating examples,
-   the JSON output contract, invalid configuration JSON, the installed CLI,
-   and the pre-commit hook pinned to the checked commit in a temporary
-   consumer repository.
+   parser-error and invalid-configuration JSON, the installed CLI, and the
+   pre-commit hook pinned to the checked commit in a temporary consumer
+   repository.
 5. Record the full commit SHA, version, Python matrix, artifact paths and
-   SHA-256 checksums from the job log. A failed or missing check means the
-   candidate is not verified.
+   SHA-256 checksums from the job log. The workflow compares two clean builds
+   using the candidate commit timestamp and fails if the checksums differ. A
+   failed or missing check means the candidate is not verified.
 6. Before considering a later release, check the intended GitHub repository
    and make a read-only request to the public PyPI project page for `look-mate`
    to determine whether the normalized name is already registered. This check
