@@ -42,6 +42,15 @@ def test_help_and_explain_still_succeed(args):
     assert ("M001" if "explain" in args else "usage:") in result.stdout
 
 
+def test_explain_m003_documents_supported_types_and_examples():
+    result = run_cli("explain", "M003")
+    assert result.returncode == 0
+    assert "count, sum, average, or number" in result.stdout
+    assert "non-whitespace value" in result.stdout
+    assert "type: sum" in result.stdout
+    assert 'value_format: "   "' in result.stdout
+
+
 @pytest.mark.parametrize("other", [(), (CLEAN,), (BAD,)])
 def test_missing_input_takes_precedence(tmp_path, other):
     missing = tmp_path / "missing.view.lkml"
