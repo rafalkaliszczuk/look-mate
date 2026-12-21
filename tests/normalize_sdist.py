@@ -9,6 +9,7 @@ from pathlib import Path
 
 
 def normalize(path: Path, epoch: int) -> None:
+    original_mode = path.stat().st_mode & 0o777
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
         normalized_path = Path(temporary.name)
         with gzip.GzipFile(
@@ -37,6 +38,7 @@ def normalize(path: Path, epoch: int) -> None:
                         info.size = member.size if member.isfile() else 0
                         normalized.addfile(info, payload)
 
+    normalized_path.chmod(original_mode)
     os.replace(normalized_path, path)
 
 
