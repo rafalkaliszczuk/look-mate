@@ -5,7 +5,7 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-from look_mate.config import LookMateConfig, resolve_config
+from look_mate.config import ConfigurationError, LookMateConfig, resolve_config
 from look_mate.linter import Linter
 from look_mate.registry import get_rule_by_code
 
@@ -150,7 +150,12 @@ def main() -> int:
         return 0
 
     if args.command == "lint":
-        config = resolve_config()
+        try:
+            config = resolve_config()
+        except ConfigurationError as error:
+            print(f"Configuration error: {error}", file=sys.stderr)
+            return 2
+
         try:
             files_to_lint, found = collect_files(
                 args.files, config.exclude, config.project_root
