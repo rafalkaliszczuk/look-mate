@@ -99,12 +99,17 @@ database.
 
 Pass `--format json` to write one JSON document to standard output. The
 versioned contract has `schema_version: 1` and includes `status`, `counts`,
-`findings`, `skipped_checks`, `errors` and `notices`. Each diagnostic has
-`rule`, project-relative `path`, `line`, `line_end` and `message`. Rule codes
-and locations are `null` when unavailable; input and configuration errors use
-a `null` rule. Paths outside the project root have leading `..` segments.
-Diagnostics are sorted by path, location, rule and message. Output has no
-timestamps or terminal formatting.
+`findings`, `skipped_checks`, `errors` and `notices`. `status` is `passed`,
+`findings` or `error`. `counts` contains integer values for `files_scanned`,
+`findings`, `skipped_checks` and `errors`. `findings`, `skipped_checks` and
+`errors` are arrays of diagnostics; `notices` is an array of strings for
+scan-level information such as no files found or all files excluded.
+
+Each diagnostic has `rule`, project-relative `path`, `line`, `line_end` and
+`message`. Rule codes and locations are `null` when unavailable; input and
+configuration errors use a `null` rule. Paths outside the project root have
+leading `..` segments. Diagnostics are sorted by path, location, rule and
+message. Output has no timestamps or terminal formatting.
 
 ```sh
 .venv/bin/look-mate lint --format json examples/bad.view.lkml
