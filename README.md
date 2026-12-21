@@ -33,7 +33,15 @@ look-mate explain M001
 
 <img width="1086" height="345" alt="image" src="https://github.com/user-attachments/assets/180ed6a5-59db-4cb6-924d-6c40742d742c" />
 
-Exit code is non-zero if violations are found, so it works in CI without extra config.
+`look-mate lint` requires at least one `.lkml` file or directory. It checks each
+file once, even when paths overlap. Exclusion patterns are matched against paths
+relative to the project root.
+
+| Exit code | Meaning |
+|-----------|---------|
+| 0 | No violations. If no LookML files were found or all were excluded, the command reports zero files checked and explains why. |
+| 1 | At least one violation was found, including LookML parse errors. |
+| 2 | Missing arguments or invalid input. A missing or unreadable path fails the run even when other paths are valid. |
 
 ## Rules
 
@@ -54,6 +62,8 @@ Exit code is non-zero if violations are found, so it works in CI without extra c
 Create a `lookmate.toml` in your project root:
 
 ```toml
+exclude = ["generated/*.lkml"]
+
 [rules.D001]
 pattern = "_pk$"  # custom regex for your PK convention
 

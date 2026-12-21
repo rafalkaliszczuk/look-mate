@@ -1,8 +1,12 @@
 import argparse
+import os
+import stat
 import sys
+from collections.abc import Iterator
 from pathlib import Path
-from look_mate.linter import Linter
+
 from look_mate.config import resolve_config
+from look_mate.linter import Linter
 from look_mate.registry import get_rule_by_code
 
 # ANSI escape codes for colors and formatting
@@ -15,60 +19,93 @@ YELLOW = "\033[93m"
 MAGENTA = "\033[95m"
 
 
+def _case_insensitive(path: Path) -> bool:
+    # A macOS volume can accept different spellings that resolve() preserves.
+    alias = path.with_name(path.name.swapcase())
+    try:
+        return alias.name != path.name and path.samefile(alias)
+    except OSError:
+        return False
+
+
+def _is_lookml(path: Path) -> bool:
+    return path.name.endswith(".lkml") or (
+        path.name.lower().endswith(".lkml") and _case_insensitive(path)
+    )
+
+
 def is_excluded(file_path: Path, patterns: list[str], root_path: Path) -> bool:
+    if not patterns:
+        return False
     try:
         rel_path = file_path.relative_to(root_path)
     except ValueError:
         rel_path = file_path
 
-    for pattern in patterns:
-        if rel_path.match(pattern):
-            return True
-
+    if any(rel_path.match(pattern) for pattern in patterns):
+        return True
+    folded = Path(str(rel_path).casefold())
+    if any(folded.match(pattern.casefold()) for pattern in patterns):
+        return _case_insensitive(file_path)
     return False
+
+
+def _walk_lookml(directory: str) -> Iterator[Path]:
+    def raise_error(error: OSError) -> None:
+        raise error
+
+    for folder, _, filenames in os.walk(directory, onerror=raise_error):
+        parent = Path(folder)
+        for name in filenames:
+            path = parent / name
+            if _is_lookml(path):
+                yield path
 
 
 def collect_files(
     paths: list[str], exclude_patterns: list[str], root_path: Path
-) -> list[Path]:
-    collected_files = []
-
-    for path_str in paths:
-        path = Path(path_str)
-
-        if path.is_dir():
-            candidates: list[Path] = list(path.rglob("*.lkml"))
-
-        elif path.is_file() and path.suffix == ".lkml":
-            candidates = [path]
-
+) -> tuple[list[Path], bool]:
+    """Return unique files and whether any LookML candidates were found."""
+    candidates: set[Path] = set()
+    for name in paths:
+        if stat.S_ISDIR(os.stat(name).st_mode):
+            candidates.update(_walk_lookml(name))
         else:
-            continue
+            path = Path(name)
+            if not _is_lookml(path):
+                raise ValueError(f"Expected a .lkml file or directory: {name}")
+            # Explicit paths must be accessible even if excluded from linting.
+            if not os.access(path, os.R_OK):
+                raise ValueError(f"Cannot read file: {name}")
+            candidates.add(path)
 
-        for candidate in candidates:
-            if not is_excluded(candidate, exclude_patterns, root_path):
-                collected_files.append(candidate)
-
-    return sorted(list(set(collected_files)))
+    files: dict[tuple[int, int] | Path, Path] = {}
+    for path in sorted(candidates):
+        info = path.stat()
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"Expected a regular file: {path}")
+        resolved = path.resolve()
+        if not is_excluded(resolved, exclude_patterns, root_path):
+            identity = (info.st_dev, info.st_ino) if info.st_ino else resolved
+            files.setdefault(identity, path)
+    return list(files.values()), bool(candidates)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="LookMate Linter")
-    subparsers = parser.add_subparsers(dest="command", help="Commands")
+    subparsers = parser.add_subparsers(dest="command", help="Commands", required=True)
 
     # Lint command
     lint_parser = subparsers.add_parser("lint", help="Lint LookML files")
-    lint_parser.add_argument("files", nargs="*", help="Files or directories to lint")
+    lint_parser.add_argument(
+        "files", nargs="+", help="LookML files or directories to lint"
+    )
 
     # Explain command
     explain_parser = subparsers.add_parser("explain", help="Explain a specific rule")
     explain_parser.add_argument("rule_code", help="Rule code to explain (e.g. D001)")
 
     args = parser.parse_args()
-
-    # Default to lint if no command provided but files are present
-    if not args.command and getattr(args, "files", None):
-        args.command = "lint"
 
     if args.command == "explain":
         rule_cls = get_rule_by_code(args.rule_code)
@@ -96,18 +133,26 @@ def main() -> int:
                 print(f"  {option}: {description}")
         return 0
 
-    elif args.command == "lint":
-        if not args.files:
-            print("No files provided to lint.")
-            return 0
-
+    if args.command == "lint":
         config = resolve_config()
-
-        root_path = config.project_root
-        files_to_lint = collect_files(args.files, config.exclude, root_path)
+        try:
+            files_to_lint, found = collect_files(
+                args.files, config.exclude, config.project_root
+            )
+        except OSError as error:
+            print(f"Cannot access {error.filename}: {error.strerror}", file=sys.stderr)
+            return 2
+        except ValueError as error:
+            print(f"Invalid input: {error}", file=sys.stderr)
+            return 2
 
         if not files_to_lint:
-            print("No files to lint.")
+            reason = (
+                "All LookML files were excluded by configuration."
+                if found
+                else "No LookML files found."
+            )
+            print(f"LookMate checked 0 files. {reason}")
             return 0
 
         linter = Linter(config=config)
@@ -116,7 +161,12 @@ def main() -> int:
 
         grouped_violations = {}
         for file in files_to_lint:
-            violations = linter.lint_path(file)
+            try:
+                source = file.read_text(encoding="utf-8")
+            except (OSError, UnicodeError) as error:
+                print(f"Cannot read {file}: {error}", file=sys.stderr)
+                return 2
+            violations = linter.lint_string(source, filename=str(file))
             if violations:
                 grouped_violations[str(file)] = violations
                 total_violations += len(violations)
@@ -135,14 +185,12 @@ def main() -> int:
             )
             return 1
 
-        # Catchy sukces!
         print(
             f"\n{GREEN}✅ LookMate checked {files_scanned} files. All good, mate!{RESET}"
         )
         return 0
 
-    parser.print_help()
-    return 0
+    return 2
 
 
 if __name__ == "__main__":
