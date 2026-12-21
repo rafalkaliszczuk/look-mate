@@ -18,12 +18,18 @@ view: bad_view_one {
     sql: ${TABLE}.user_name ;;
   }
 
-  # M001: Missing type
   # M002: Missing description
   # M003: Missing value format
   # N001: Not snake_case (camelCase)
   measure: totalRevenue {
+    type: sum
     sql: ${TABLE}.revenue ;;
+  }
+
+  # M001: Missing type; M003 does not infer a numeric type
+  measure: untyped_revenue {
+    sql: ${TABLE}.revenue ;;
+    description: "Revenue with no declared aggregation type"
   }
 }
 
