@@ -76,6 +76,15 @@ enabled = false  # disable a rule entirely
 
 D002, M002 and M003 skip hidden fields by default. A field's `hidden: yes` or `hidden: no` overrides the view's `fields_hidden_by_default` setting. Fields are visible when both settings are absent. Set `ignore_hidden = false` for a rule to check all fields it covers.
 
+### Partial model context
+
+The linter parses each file without resolving the full LookML model. In a view
+refinement (`view: +orders`) or a view that uses `extends`, inherited properties
+may be defined in another file. Look Mate reports the checks it skips for this
+incomplete context and why, instead of treating an absent local property as a
+definite violation. Checks based on local declarations, such as primary-key
+naming, still run. Full dependency resolution is outside this release.
+
 You can also put config under `[tool.lookmate]` in `pyproject.toml` if you prefer keeping everything in one place.
 
 Look Mate validates configuration before linting files. Unknown rule codes or options, values with the wrong type, malformed TOML, and invalid D001 regular expressions report the configuration file and return exit code 2.

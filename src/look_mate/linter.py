@@ -4,6 +4,17 @@ from look_mate.config import resolve_config, LookMateConfig
 import lkml
 from typing import Optional
 from pathlib import Path
+import re
+
+
+def _parse_error_line(error: Exception) -> int | None:
+    """Return the parser's line when exposed, or None when it is unavailable."""
+    line = getattr(error, "lineno", None)
+    if isinstance(line, int) and line > 0:
+        return line
+
+    match = re.search(r"\bon line\s+(\d+)\b", str(error), re.IGNORECASE)
+    return int(match.group(1)) if match else None
 
 
 class Linter:
@@ -28,12 +39,14 @@ class Linter:
         try:
             parsed = lkml.parse(source)
         except Exception as e:
+            line = _parse_error_line(e)
+            location = f"line {line}" if line is not None else "location unknown"
             return [
                 LintViolation(
                     rule_code="L000",
-                    message=f"Parse error: {e}",
+                    message=f"Parse error ({location}): {e}",
                     filename=filename,
-                    line=1,
+                    line=line,
                     severity="error",
                 )
             ]

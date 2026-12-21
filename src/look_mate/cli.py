@@ -178,6 +178,7 @@ def main() -> int:
 
         linter = Linter(config=config)
         total_violations = 0
+        total_skipped_checks = 0
         files_scanned = len(files_to_lint)
 
         grouped_violations = {}
@@ -190,21 +191,39 @@ def main() -> int:
             violations = linter.lint_string(source, filename=str(file))
             if violations:
                 grouped_violations[str(file)] = violations
-                total_violations += len(violations)
+                total_violations += sum(
+                    violation.severity != "warning" for violation in violations
+                )
+                total_skipped_checks += sum(
+                    violation.severity == "warning" for violation in violations
+                )
 
         for filename, violations in grouped_violations.items():
             print(f"\n{BOLD}{CYAN}{filename}{RESET}")
             for violation in violations:
-                line_str = f"{YELLOW}{violation.line:<4}{RESET}"
+                line = str(violation.line) if violation.line is not None else "unknown"
+                line_str = f"{YELLOW}{line:<7}{RESET}"
                 code_str = f"{MAGENTA}[{violation.rule_code}]{RESET}"
                 print(f"  {line_str} {code_str:<7} {violation.message}")
 
         if total_violations > 0:
+            skipped_summary = (
+                f" {total_skipped_checks} checks were skipped."
+                if total_skipped_checks
+                else ""
+            )
             print(
-                f"\n{RED}{BOLD}❌ Found {total_violations} violations across {files_scanned} files.{RESET}",
+                f"\n{RED}{BOLD}❌ Found {total_violations} violations across {files_scanned} files.{skipped_summary}{RESET}",
                 file=sys.stderr,
             )
             return 1
+
+        if total_skipped_checks:
+            print(
+                f"\n{YELLOW}LookMate checked {files_scanned} files; "
+                f"{total_skipped_checks} checks were skipped because model context was incomplete.{RESET}"
+            )
+            return 0
 
         print(
             f"\n{GREEN}✅ LookMate checked {files_scanned} files. All good, mate!{RESET}"

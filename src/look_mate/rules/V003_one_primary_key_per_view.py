@@ -29,6 +29,7 @@ class V003(Rule):
         self, parsed: DocumentNode, filename: str, source: str
     ) -> list[LintViolation]:
         violations = []
+        notified_views: set[int] = set()
 
         for view in self._get_views(parsed):
             view_name = view.name.value if view.name else "unnamed_view"
@@ -55,4 +56,13 @@ class V003(Rule):
                             line=extra_primary_key.line_number,
                         )
                     )
+            else:
+                notice = self._context_skip_notice(
+                    view,
+                    filename,
+                    "primary-key uniqueness check",
+                    notified_views,
+                )
+                if notice:
+                    violations.append(notice)
         return violations
