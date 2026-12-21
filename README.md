@@ -58,11 +58,13 @@ Create a `lookmate.toml` in your project root:
 pattern = "_pk$"  # custom regex for your PK convention
 
 [rules.D002]
-ignore_hidden = true  # skip hidden dimensions
+ignore_hidden = true  # skip hidden dimensions and dimension groups
 
 [rules.V001]
 enabled = false  # disable a rule entirely
 ```
+
+D002, M002 and M003 skip hidden fields by default. A field's `hidden: yes` or `hidden: no` overrides the view's `fields_hidden_by_default` setting. Fields are visible when both settings are absent. Set `ignore_hidden = false` for a rule to check all fields it covers.
 
 You can also put config under `[tool.lookmate]` in `pyproject.toml` if you prefer keeping everything in one place.
 
