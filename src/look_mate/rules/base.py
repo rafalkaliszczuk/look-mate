@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from typing import Any, Optional
 from lkml.tree import DocumentNode, BlockNode, PairNode
 
+from look_mate.context import ModelContext
+
 
 @dataclass
 class LintViolation:
@@ -16,13 +18,14 @@ class LintViolation:
     rule_code: str
     message: str
     filename: str
-    line: int
+    line: int | None
     line_end: int | None = None
     severity: str = "error"
     fixable: bool = False
 
     def __str__(self) -> str:
-        loc = f"{self.filename}:{self.line}"
+        line = str(self.line) if self.line is not None else "unknown"
+        loc = f"{self.filename}:{line}"
         return f"{loc} [{self.rule_code}] {self.message}"
 
 
@@ -58,6 +61,29 @@ class Rule(ABC):
             fixable=fixable,
         )
 
+    def _context_skip_notice(
+        self,
+        view: BlockNode,
+        filename: str,
+        check: str,
+        notified_views: set[int],
+    ) -> LintViolation | None:
+        context = ModelContext.from_view(view)
+        view_id = id(view)
+        if context.incomplete_reason is None or view_id in notified_views:
+            return None
+
+        notified_views.add(view_id)
+        return self._violation(
+            message=(
+                f"Skipped {self.code} {check} for view '{context.view_name}': "
+                f"{context.incomplete_reason}. Full dependency resolution is outside this release."
+            ),
+            filename=filename,
+            line=view.line_number,
+            severity="warning",
+        )
+
     def _get_items_by_type(self, node: Any, item_type: str) -> list[BlockNode]:
         """Helper to get child blocks of a specific type (e.g. 'dimension')."""
         if not hasattr(node, "container") or not node.container:
@@ -85,15 +111,25 @@ class Rule(ABC):
         self, view: BlockNode, fields: list[BlockNode]
     ) -> Iterator[BlockNode]:
         """Apply the view default only when a field omits hidden."""
+        for field in fields:
+            if self._field_is_visible(view, field):
+                yield field
+
+    def _field_is_visible(self, view: BlockNode, field: BlockNode) -> bool:
         if not self.config.get("ignore_hidden", False):
-            yield from fields
-            return
+            return True
 
         default = self._get_parameter_value(view, "fields_hidden_by_default") or "no"
-        for field in fields:
-            hidden = self._get_parameter_value(field, "hidden") or default
-            if hidden.lower() not in ("yes", "true"):
-                yield field
+        hidden = self._get_parameter_value(field, "hidden") or default
+        return hidden.lower() not in ("yes", "true")
+
+    def _field_visibility_unknown(self, view: BlockNode, field: BlockNode) -> bool:
+        """Return whether hidden-field filtering needs unresolved inherited data."""
+        if not self.config.get("ignore_hidden", False):
+            return False
+        if ModelContext.from_view(view).incomplete_reason is None:
+            return False
+        return self._get_parameter(field, "hidden") is None
 
     def _get_explores(self, parsed: DocumentNode) -> list[BlockNode]:
         return self._get_items_by_type(parsed, "explore")

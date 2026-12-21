@@ -21,13 +21,29 @@ class M001(Rule):
         self, parsed: DocumentNode, filename: str, source: str
     ) -> list[LintViolation]:
         violations = []
+        notified_views: set[int] = set()
         for view in self._get_views(parsed):
             view_name = view.name.value if view.name else "unnamed_view"
             for measure in self._get_measures(view):
                 measure_name = measure.name.value if measure.name else "unnamed_measure"
-                has_type = bool(self._get_parameter_value(measure, "type"))
+                type_parameter = self._get_parameter(measure, "type")
+                has_type = bool(type_parameter and type_parameter.value.value.strip())
 
-                if not has_type:
+                if type_parameter is None:
+                    notice = self._context_skip_notice(
+                        view, filename, "missing measure type check", notified_views
+                    )
+                    if notice:
+                        violations.append(notice)
+                    else:
+                        violations.append(
+                            self._violation(
+                                message=f"View '{view_name}': measure '{measure_name}' should have type specified",
+                                filename=filename,
+                                line=measure.line_number,
+                            )
+                        )
+                elif not has_type:
                     violations.append(
                         self._violation(
                             message=f"View '{view_name}': measure '{measure_name}' should have type specified",

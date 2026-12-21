@@ -161,3 +161,34 @@ def test_overlapping_directories_report_each_violation_once(tmp_path):
     assert result.returncode == 1
     assert result.stdout.count("[M001]") == 1
     assert "across 2 files" in result.stderr
+
+
+def test_parse_error_reports_parser_line_and_fails_scan(tmp_path):
+    invalid = tmp_path / "broken.view.lkml"
+    invalid.write_text(
+        "view: okay {\n  dimension: fine { type: string }\n}\n\nview: broken {"
+    )
+
+    result = run_cli("lint", invalid)
+
+    assert result.returncode == 1
+    assert "5      " in result.stdout
+    assert "line 5" in result.stdout
+    assert "All good" not in result.stdout
+
+
+def test_partial_model_context_lists_skipped_checks_without_clean_claim(tmp_path):
+    refinement = tmp_path / "orders.view.lkml"
+    refinement.write_text(
+        'view: +orders {\n  measure: order_count {\n    label: "Order Count"\n  }\n}\n'
+    )
+
+    result = run_cli("lint", refinement)
+
+    assert result.returncode == 0
+    assert "Skipped M001" in result.stdout
+    assert "Skipped M002" in result.stdout
+    assert "Skipped M003" in result.stdout
+    assert "dependency resolution" in result.stdout
+    assert "checks were skipped" in result.stdout
+    assert "All good" not in result.stdout

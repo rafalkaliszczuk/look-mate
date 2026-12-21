@@ -22,6 +22,7 @@ class V001(Rule):
         self, parsed: DocumentNode, filename: str, source: str
     ) -> list[LintViolation]:
         violations = []
+        notified_views: set[int] = set()
         for view in self._get_views(parsed):
             view_name = view.name.value if view.name else "unnamed_view"
 
@@ -34,12 +35,18 @@ class V001(Rule):
             )
 
             if not (has_description or has_label or has_label_short):
-                violations.append(
-                    self._violation(
-                        message=f"View '{view_name}' should have documentation (description or label)",
-                        filename=filename,
-                        line=view.line_number,
-                    )
+                notice = self._context_skip_notice(
+                    view, filename, "view documentation check", notified_views
                 )
+                if notice:
+                    violations.append(notice)
+                else:
+                    violations.append(
+                        self._violation(
+                            message=f"View '{view_name}' should have documentation (description or label)",
+                            filename=filename,
+                            line=view.line_number,
+                        )
+                    )
 
         return violations
