@@ -110,6 +110,61 @@ class V004(Rule):
 
 That's it. The `@register_rule` decorator handles discovery.
 
+## Contributor checks
+
+From the repository root, use `uv` and Make on a POSIX system. Set up the
+local `.venv` once and repeat setup when the lockfile changes. This step
+may need network access. CI uses Python 3.12.
+
+```sh
+uv sync --locked --group dev --python 3.12
+```
+
+After each edit, run the same command as CI.
+
+```sh
+make check-fast
+```
+
+This runs pinned Ruff lint and format checks followed by all pytest tests
+under `tests/`, including new CLI contract tests as they land. It uses
+`.venv` directly, needs no network or Looker credentials, installs nothing
+and leaves source files unchanged. Tests can use temporary files.
+
+On failure, the command exits nonzero and prints the target to rerun.
+Use `make check-lint`, `make check-format` or `make check-tests`. For one
+test, pass its reported node ID to pytest, for example
+`.venv/bin/python -m pytest tests/test_config.py::test_resolve_config_defaults`.
+
+CI also runs `sh tests/check_fast.sh` against a temporary project to verify
+failure handling. A separate integration job installs the wheel in a clean
+environment and runs the external pre-commit hooks.
+
+### Measuring the feedback loop
+
+Run one warm-up, then time ten complete invocations including process startup.
+Report the median and slowest run separately from pass/fail results. If the
+median repeatedly increases on the same machine, time each target separately
+to find the slowdown. A single slow run does not fail CI.
+
+```sh
+.venv/bin/python - <<'PY'
+import statistics
+import subprocess
+import time
+
+def check():
+    start = time.perf_counter()
+    subprocess.run(["make", "check-fast"], check=True)
+    return time.perf_counter() - start
+
+check()
+times = [check() for _ in range(10)]
+print("Seconds:", [round(t, 3) for t in times])
+print(f"Median {statistics.median(times):.3f}s, slowest {max(times):.3f}s")
+PY
+```
+
 ## License
 
 MIT
