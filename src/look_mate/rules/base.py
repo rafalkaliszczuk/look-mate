@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any, Optional
 from lkml.tree import DocumentNode, BlockNode, PairNode
@@ -79,6 +80,20 @@ class Rule(ABC):
 
     def _get_measures(self, view: BlockNode) -> list[BlockNode]:
         return self._get_items_by_type(view, "measure")
+
+    def _fields_to_check(
+        self, view: BlockNode, fields: list[BlockNode]
+    ) -> Iterator[BlockNode]:
+        """Apply the view default only when a field omits hidden."""
+        if not self.config.get("ignore_hidden", False):
+            yield from fields
+            return
+
+        default = self._get_parameter_value(view, "fields_hidden_by_default") or "no"
+        for field in fields:
+            hidden = self._get_parameter_value(field, "hidden") or default
+            if hidden.lower() not in ("yes", "true"):
+                yield field
 
     def _get_explores(self, parsed: DocumentNode) -> list[BlockNode]:
         return self._get_items_by_type(parsed, "explore")
