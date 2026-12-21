@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -10,12 +11,13 @@ CLEAN = Path("examples/clean.view.lkml")
 BAD = Path("examples/bad.view.lkml")
 
 
-def run_cli(*args, cwd=ROOT):
+def run_cli(*args, cwd=ROOT, env=None):
     return subprocess.run(
         [sys.executable, "-m", "look_mate.cli", *args],
         cwd=cwd,
         capture_output=True,
         text=True,
+        env=env,
         timeout=10,
     )
 
@@ -203,7 +205,7 @@ def test_parse_error_reports_parser_line_and_fails_scan(tmp_path):
 
     result = run_cli("lint", invalid)
 
-    assert result.returncode == 1
+    assert result.returncode == 2
     assert "5      " in result.stdout
     assert "line 5" in result.stdout
     assert "All good" not in result.stdout
@@ -224,3 +226,156 @@ def test_partial_model_context_lists_skipped_checks_without_clean_claim(tmp_path
     assert "dependency resolution" in result.stdout
     assert "checks were skipped" in result.stdout
     assert "All good" not in result.stdout
+
+
+def read_json_result(result):
+    assert result.stderr == ""
+    return json.loads(result.stdout)
+
+
+def test_json_clean_and_findings_exit_codes():
+    clean = run_cli("lint", "--format", "json", CLEAN)
+    assert clean.returncode == 0
+    clean_report = read_json_result(clean)
+    assert clean_report["schema_version"] == 1
+    assert clean_report["status"] == "passed"
+    assert clean_report["counts"] == {
+        "files_scanned": 1,
+        "findings": 0,
+        "skipped_checks": 0,
+        "errors": 0,
+    }
+    assert clean_report["findings"] == []
+
+    findings = run_cli("lint", "--format", "json", BAD)
+    assert findings.returncode == 1
+    finding_report = read_json_result(findings)
+    assert finding_report["status"] == "findings"
+    assert finding_report["counts"]["findings"] > 0
+    finding = finding_report["findings"][0]
+    assert finding["rule"]
+    assert finding["path"] == "examples/bad.view.lkml"
+    assert finding["line"] is not None
+    assert finding["message"]
+
+
+def test_json_reports_skipped_checks_and_parser_failure(tmp_path):
+    refinement = tmp_path / "views" / "orders.lkml"
+    refinement.parent.mkdir()
+    refinement.write_text(
+        'view: +orders { measure: order_count { label: "Order Count" } }\n'
+    )
+
+    skipped = run_cli("lint", "--format", "json", refinement, cwd=tmp_path)
+    assert skipped.returncode == 0
+    skipped_report = read_json_result(skipped)
+    assert skipped_report["counts"]["skipped_checks"] > 0
+    assert skipped_report["skipped_checks"]
+    assert skipped_report["skipped_checks"][0]["rule"]
+    assert skipped_report["skipped_checks"][0]["path"] == "views/orders.lkml"
+    assert skipped_report["skipped_checks"][0]["message"].startswith("Skipped ")
+
+    broken = tmp_path / "views" / "broken.lkml"
+    broken.write_text("view: okay {}\n\nview: broken {")
+    failed = run_cli("lint", "--format", "json", broken, cwd=tmp_path)
+    assert failed.returncode == 2
+    failed_report = read_json_result(failed)
+    assert failed_report["status"] == "error"
+    assert failed_report["counts"]["errors"] == 1
+    assert failed_report["errors"][0]["rule"] == "L000"
+    assert failed_report["errors"][0]["path"] == "views/broken.lkml"
+    assert failed_report["errors"][0]["line"] == 3
+
+
+def test_json_reports_configuration_and_missing_input_errors(tmp_path):
+    config = tmp_path / "lookmate.toml"
+    config.write_text('[rules.D001]\npattern = "["\n')
+    invalid_config = run_cli("lint", "--format", "json", "missing.lkml", cwd=tmp_path)
+    assert invalid_config.returncode == 2
+    config_report = read_json_result(invalid_config)
+    assert config_report["counts"]["errors"] == 1
+    assert config_report["errors"][0]["path"] == "lookmate.toml"
+    assert "pattern" in config_report["errors"][0]["message"]
+    assert str(tmp_path) not in invalid_config.stdout
+
+    config.unlink()
+    missing = tmp_path / "missing.lkml"
+    mixed = run_cli("lint", "--format", "json", ROOT / BAD, missing, cwd=tmp_path)
+    assert mixed.returncode == 2
+    mixed_report = read_json_result(mixed)
+    assert mixed_report["status"] == "error"
+    assert mixed_report["counts"]["errors"] == 1
+    assert mixed_report["counts"]["findings"] > 0
+    assert mixed_report["errors"][0]["path"] == "missing.lkml"
+
+
+def test_json_mixed_parser_error_takes_precedence_over_findings(tmp_path):
+    broken = tmp_path / "broken.lkml"
+    broken.write_text("view: broken {")
+
+    result = run_cli("lint", "--format", "json", ROOT / BAD, broken, cwd=tmp_path)
+
+    assert result.returncode == 2
+    report = read_json_result(result)
+    assert report["status"] == "error"
+    assert report["counts"]["errors"] == 1
+    assert report["counts"]["findings"] > 0
+    assert report["errors"][0]["path"] == "broken.lkml"
+
+
+def test_json_is_stable_across_input_order_and_hash_seeds(tmp_path):
+    paths = []
+    for name in ("a.lkml", "b.lkml"):
+        path = tmp_path / "views" / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text((ROOT / BAD).read_text())
+        paths.append(path)
+
+    reports = []
+    runs = (
+        ("1", paths),
+        ("42", paths),
+        ("1", list(reversed(paths))),
+        ("42", list(reversed(paths))),
+    )
+    for seed, ordered in runs:
+        env = os.environ.copy()
+        env["PYTHONHASHSEED"] = seed
+        result = run_cli(
+            "lint",
+            "--format",
+            "json",
+            *(str(path) for path in ordered),
+            cwd=tmp_path,
+            env=env,
+        )
+        assert result.returncode == 1
+        reports.append(read_json_result(result))
+
+    assert all(report == reports[0] for report in reports[1:])
+    diagnostics = reports[0]["findings"]
+    assert diagnostics == sorted(
+        diagnostics,
+        key=lambda item: (
+            item["path"],
+            item["line"] is None,
+            item["line"] or 0,
+            item["rule"],
+            item["message"],
+            item["line_end"] or 0,
+        ),
+    )
+
+
+def test_json_paths_are_relative_to_project_root_from_subdirectory(tmp_path):
+    (tmp_path / "lookmate.toml").write_text("exclude = []\n")
+    nested = tmp_path / "views" / "nested"
+    nested.mkdir(parents=True)
+    source = nested / "bad.lkml"
+    source.write_text((ROOT / BAD).read_text())
+
+    result = run_cli("lint", "--format", "json", "bad.lkml", cwd=nested)
+
+    assert result.returncode == 1
+    report = read_json_result(result)
+    assert report["findings"][0]["path"] == "views/nested/bad.lkml"

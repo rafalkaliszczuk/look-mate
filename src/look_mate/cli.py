@@ -1,11 +1,17 @@
 import argparse
+import json
 import os
 import stat
 import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-from look_mate.config import ConfigurationError, LookMateConfig, resolve_config
+from look_mate.config import (
+    ConfigurationError,
+    LookMateConfig,
+    find_config,
+    resolve_config,
+)
 from look_mate.linter import Linter
 from look_mate.registry import get_rule_by_code
 
@@ -63,32 +69,220 @@ def _walk_lookml(directory: str) -> Iterator[Path]:
 
 
 def collect_files(
-    paths: list[str], exclude_patterns: list[str], root_path: Path
+    paths: list[str],
+    exclude_patterns: list[str],
+    root_path: Path,
+    errors: list[tuple[str, str]] | None = None,
 ) -> tuple[list[Path], bool]:
     """Return unique files and whether any LookML candidates were found."""
     candidates: set[Path] = set()
     for name in paths:
-        if stat.S_ISDIR(os.stat(name).st_mode):
-            candidates.update(_walk_lookml(name))
-        else:
-            path = Path(name)
-            if not _is_lookml(path):
-                raise ValueError(f"Expected a .lkml file or directory: {name}")
-            # Explicit paths must be accessible even if excluded from linting.
-            if not os.access(path, os.R_OK):
-                raise ValueError(f"Cannot read file: {name}")
-            candidates.add(path)
+        try:
+            if stat.S_ISDIR(os.stat(name).st_mode):
+                candidates.update(_walk_lookml(name))
+            else:
+                path = Path(name)
+                if not _is_lookml(path):
+                    raise ValueError(f"Expected a .lkml file or directory: {name}")
+                # Explicit paths must be accessible even if excluded from linting.
+                if not os.access(path, os.R_OK):
+                    raise ValueError(f"Cannot read file: {name}")
+                candidates.add(path)
+        except (OSError, ValueError) as error:
+            if errors is None:
+                raise
+            errors.append((name, str(error)))
 
     files: dict[tuple[int, int] | Path, Path] = {}
     for path in sorted(candidates):
-        info = path.stat()
-        if not stat.S_ISREG(info.st_mode):
-            raise ValueError(f"Expected a regular file: {path}")
-        resolved = path.resolve()
-        if not is_excluded(resolved, exclude_patterns, root_path):
-            identity = (info.st_dev, info.st_ino) if info.st_ino else resolved
-            files.setdefault(identity, path)
+        try:
+            info = path.stat()
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError(f"Expected a regular file: {path}")
+            resolved = path.resolve()
+            if not is_excluded(resolved, exclude_patterns, root_path):
+                identity = (info.st_dev, info.st_ino) if info.st_ino else resolved
+                files.setdefault(identity, path)
+        except (OSError, ValueError) as error:
+            if errors is None:
+                raise
+            errors.append((str(path), str(error)))
     return list(files.values()), bool(candidates)
+
+
+def _project_path(path: str | Path | None, root_path: Path) -> str | None:
+    if path is None:
+        return None
+    return Path(os.path.relpath(Path(path).resolve(), root_path.resolve())).as_posix()
+
+
+def _diagnostic(
+    rule: str | None,
+    path: str | Path | None,
+    line: int | None,
+    line_end: int | None,
+    message: str,
+    root_path: Path,
+) -> dict[str, object]:
+    project_path = _project_path(path, root_path)
+    if path is not None and project_path is not None:
+        candidate = Path(path)
+        for spelling in {str(path), str(candidate.resolve())}:
+            message = message.replace(spelling, project_path)
+    return {
+        "rule": rule,
+        "path": project_path,
+        "line": line,
+        "line_end": line_end,
+        "message": message,
+    }
+
+
+def _sort_diagnostics(items: list[dict[str, object]]) -> list[dict[str, object]]:
+    return sorted(
+        items,
+        key=lambda item: (
+            item["path"] or "",
+            item["line"] is None,
+            item["line"] or 0,
+            item["rule"] or "",
+            item["message"],
+            item["line_end"] or 0,
+        ),
+    )
+
+
+def _write_json_report(
+    *,
+    files_scanned: int,
+    findings: list[dict[str, object]],
+    skipped_checks: list[dict[str, object]],
+    errors: list[dict[str, object]],
+    notices: list[str] | None = None,
+) -> int:
+    findings = _sort_diagnostics(findings)
+    skipped_checks = _sort_diagnostics(skipped_checks)
+    errors = _sort_diagnostics(errors)
+    status = "error" if errors else "findings" if findings else "passed"
+    report: dict[str, object] = {
+        "schema_version": 1,
+        "status": status,
+        "counts": {
+            "files_scanned": files_scanned,
+            "findings": len(findings),
+            "skipped_checks": len(skipped_checks),
+            "errors": len(errors),
+        },
+        "findings": findings,
+        "skipped_checks": skipped_checks,
+        "errors": errors,
+        "notices": notices or [],
+    }
+    json.dump(report, sys.stdout, ensure_ascii=False, indent=2, sort_keys=True)
+    sys.stdout.write("\n")
+    return 2 if errors else 1 if findings else 0
+
+
+def _run_json_lint(paths: list[str], config: LookMateConfig) -> int:
+    errors: list[dict[str, object]] = []
+    findings: list[dict[str, object]] = []
+    skipped_checks: list[dict[str, object]] = []
+    # Keep path-validation failures while continuing with valid inputs.
+    input_errors: list[tuple[str, str]] = []
+    files_to_lint, found = collect_files(
+        paths, config.exclude, config.project_root, errors=input_errors
+    )
+    for path, message in input_errors:
+        errors.append(_diagnostic(None, path, None, None, message, config.project_root))
+
+    files_scanned = 0
+    try:
+        linter = Linter(config=config)
+    except Exception as error:
+        errors.append(
+            _diagnostic(None, None, None, None, str(error), config.project_root)
+        )
+        return _write_json_report(
+            files_scanned=0,
+            findings=findings,
+            skipped_checks=skipped_checks,
+            errors=errors,
+        )
+
+    for file in files_to_lint:
+        try:
+            source = file.read_text(encoding="utf-8")
+        except UnicodeError:
+            errors.append(
+                _diagnostic(
+                    None,
+                    file,
+                    None,
+                    None,
+                    "Cannot decode file as UTF-8.",
+                    config.project_root,
+                )
+            )
+            continue
+        except OSError as error:
+            errors.append(
+                _diagnostic(
+                    None,
+                    file,
+                    None,
+                    None,
+                    error.strerror or "Cannot read file.",
+                    config.project_root,
+                )
+            )
+            continue
+
+        files_scanned += 1
+        try:
+            violations = linter.lint_string(source, filename=str(file))
+        except Exception as error:
+            errors.append(
+                _diagnostic(
+                    None,
+                    file,
+                    None,
+                    None,
+                    str(error),
+                    config.project_root,
+                )
+            )
+            continue
+
+        for violation in violations:
+            diagnostic = _diagnostic(
+                violation.rule_code,
+                violation.filename,
+                violation.line,
+                violation.line_end,
+                violation.message,
+                config.project_root,
+            )
+            if violation.severity == "warning":
+                skipped_checks.append(diagnostic)
+            elif violation.rule_code == "L000":
+                errors.append(diagnostic)
+            else:
+                findings.append(diagnostic)
+
+    notices = []
+    if not files_to_lint and not errors:
+        notices.append(
+            "All LookML files were excluded by configuration."
+            if found
+            else "No LookML files found."
+        )
+    return _write_json_report(
+        files_scanned=files_scanned,
+        findings=findings,
+        skipped_checks=skipped_checks,
+        errors=errors,
+        notices=notices,
+    )
 
 
 def _format_config_value(value: object) -> str:
@@ -105,6 +299,9 @@ def main() -> int:
     lint_parser = subparsers.add_parser("lint", help="Lint LookML files")
     lint_parser.add_argument(
         "files", nargs="+", help="LookML files or directories to lint"
+    )
+    lint_parser.add_argument(
+        "--format", choices=("text", "json"), default="text", help="Output format"
     )
 
     # Explain command
@@ -153,8 +350,38 @@ def main() -> int:
         try:
             config = resolve_config()
         except ConfigurationError as error:
+            if args.format == "json":
+                config_path = find_config()
+                root_path = (
+                    config_path.parent.resolve()
+                    if config_path
+                    else Path.cwd().resolve()
+                )
+                message = str(error)
+                if config_path:
+                    message = message.replace(
+                        str(config_path), _project_path(config_path, root_path) or ""
+                    )
+                return _write_json_report(
+                    files_scanned=0,
+                    findings=[],
+                    skipped_checks=[],
+                    errors=[
+                        _diagnostic(
+                            None,
+                            config_path,
+                            None,
+                            None,
+                            message,
+                            root_path,
+                        )
+                    ],
+                )
             print(f"Configuration error: {error}", file=sys.stderr)
             return 2
+
+        if args.format == "json":
+            return _run_json_lint(args.files, config)
 
         try:
             files_to_lint, found = collect_files(
@@ -178,6 +405,7 @@ def main() -> int:
 
         linter = Linter(config=config)
         total_violations = 0
+        total_errors = 0
         total_skipped_checks = 0
         files_scanned = len(files_to_lint)
 
@@ -192,7 +420,11 @@ def main() -> int:
             if violations:
                 grouped_violations[str(file)] = violations
                 total_violations += sum(
-                    violation.severity != "warning" for violation in violations
+                    violation.severity != "warning" and violation.rule_code != "L000"
+                    for violation in violations
+                )
+                total_errors += sum(
+                    violation.rule_code == "L000" for violation in violations
                 )
                 total_skipped_checks += sum(
                     violation.severity == "warning" for violation in violations
@@ -205,6 +437,14 @@ def main() -> int:
                 line_str = f"{YELLOW}{line:<7}{RESET}"
                 code_str = f"{MAGENTA}[{violation.rule_code}]{RESET}"
                 print(f"  {line_str} {code_str:<7} {violation.message}")
+
+        if total_errors:
+            print(
+                f"\n{RED}{BOLD}❌ Analysis failed with {total_errors} errors across "
+                f"{files_scanned} files; {total_violations} violations found.{RESET}",
+                file=sys.stderr,
+            )
+            return 2
 
         if total_violations > 0:
             skipped_summary = (

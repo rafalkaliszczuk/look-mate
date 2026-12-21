@@ -22,6 +22,7 @@ uv add look-mate
 look-mate lint .
 look-mate lint path/to/views/
 look-mate lint bad.view.lkml
+look-mate lint --format json .
 ```
 <img width="753" height="218" alt="image" src="https://github.com/user-attachments/assets/3a21e76a-4bac-4a56-b641-d92aa224e0e8" />
 
@@ -40,8 +41,50 @@ relative to the project root.
 | Exit code | Meaning |
 |-----------|---------|
 | 0 | No violations. If no LookML files were found or all were excluded, the command reports zero files checked and explains why. |
-| 1 | At least one violation was found, including LookML parse errors. |
-| 2 | Missing arguments or invalid input. A missing or unreadable path fails the run even when other paths are valid. |
+| 1 | At least one lint finding was found. |
+| 2 | Analysis failed, a path was invalid or unreadable, or configuration was invalid. A failed input takes precedence over findings in other files. |
+
+### JSON output
+
+`look-mate lint --format json` writes one JSON document to standard output.
+The versioned contract uses `schema_version: 1` and contains `status`, scan
+`counts`, `findings`, `skipped_checks`, `errors`, and `notices`. Each diagnostic
+has a `rule`, project-relative `path`, `line`, `line_end`, and `message`. The
+rule or location is `null` when it is unavailable; configuration and input
+errors have a `null` rule. Paths outside the project root are represented with
+leading `..` segments. Diagnostics are sorted by path, location, rule, and
+message. The document has no timestamps or terminal formatting.
+
+```json
+{
+  "schema_version": 1,
+  "status": "findings",
+  "counts": {
+    "files_scanned": 1,
+    "findings": 1,
+    "skipped_checks": 0,
+    "errors": 0
+  },
+  "findings": [
+    {
+      "rule": "M001",
+      "path": "views/orders.view.lkml",
+      "line": 4,
+      "line_end": null,
+      "message": "View 'orders': measure 'order_count' should have type specified"
+    }
+  ],
+  "skipped_checks": [],
+  "errors": [],
+  "notices": []
+}
+```
+
+Exit code `0` means no findings or analysis errors; skipped checks remain
+visible in the document. Exit code `1` means findings were reported. Exit code
+`2` means analysis failed, including a LookML parser error, invalid
+configuration, or an invalid/unreadable input. Error status takes precedence
+when a run also has findings.
 
 ## Rules
 
