@@ -116,10 +116,10 @@ That's it. The `@register_rule` decorator handles discovery.
 
 From the repository root, use `uv` and Make on a POSIX system. Set up the
 local `.venv` once and repeat setup when the lockfile changes. This step
-may need network access. CI uses Python 3.12.
+may need network access. Python 3.11 and 3.12 are tested in CI.
 
 ```sh
-uv sync --locked --group dev --python 3.12
+uv sync --locked --group dev --python 3.11
 ```
 
 After each edit, run the same command as CI.
