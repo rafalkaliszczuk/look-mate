@@ -90,6 +90,9 @@ repos:
       - id: look-mate
 ```
 
+The hook lints the full contents of each selected `.lkml` file. It does not
+compare files with a Git base or limit diagnostics to changed lines.
+
 ## Writing a new rule
 
 Rules live in `src/look_mate/rules/`. Each rule is a class that extends `Rule` and gets picked up automatically by the registry.
