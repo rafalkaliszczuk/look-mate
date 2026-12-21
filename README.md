@@ -78,6 +78,8 @@ D002, M002 and M003 skip hidden fields by default. A field's `hidden: yes` or `h
 
 You can also put config under `[tool.lookmate]` in `pyproject.toml` if you prefer keeping everything in one place.
 
+Look Mate validates configuration before linting files. Unknown rule codes or options, values with the wrong type, malformed TOML, and invalid D001 regular expressions report the configuration file and return exit code 2.
+
 ## pre-commit
 
 ```yaml

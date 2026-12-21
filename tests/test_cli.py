@@ -28,6 +28,14 @@ def assert_input_error(result, path):
     assert "checked" not in result.stdout
 
 
+def assert_configuration_error(result, path, option):
+    assert result.returncode == 2
+    assert str(path) in result.stderr
+    assert option in result.stderr
+    assert "Traceback" not in result.stderr
+    assert "checked" not in result.stdout
+
+
 @pytest.mark.parametrize("args", [(), ("lint",)])
 def test_missing_arguments_are_usage_errors(args):
     result = run_cli(*args)
@@ -58,6 +66,30 @@ def test_explain_m003_documents_supported_types_and_examples():
     assert "non-whitespace value" in result.stdout
     assert "type: sum" in result.stdout
     assert 'value_format: "   "' in result.stdout
+
+
+@pytest.mark.parametrize(
+    "configuration, option",
+    [
+        ("[rules.X999]\nenabled = false\n", "X999"),
+        ("[rules.D001]\nenabeld = false\n", "enabeld"),
+        ('[rules.D001]\nenabled = "false"\n', "enabled"),
+        ("[rules.D002]\nignore_hidden = 1\n", "ignore_hidden"),
+        ('exclude = "views/**"\n', "exclude"),
+        ("[rules.D001\nenabled = false\n", "TOML"),
+        ('[rules.D001]\npattern = "["\n', "pattern"),
+        ('exlude = ["views/**"]\n', "exlude"),
+    ],
+)
+def test_invalid_configuration_fails_before_linting(tmp_path, configuration, option):
+    config = tmp_path / "lookmate.toml"
+    config.write_text(configuration)
+    empty_view = tmp_path / "empty.view.lkml"
+    empty_view.write_text("view: empty {}\n")
+
+    result = run_cli("lint", empty_view, cwd=tmp_path)
+
+    assert_configuration_error(result, config, option)
 
 
 @pytest.mark.parametrize("other", [(), (CLEAN,), (BAD,)])
