@@ -21,11 +21,16 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
-      - name: Install locked development dependencies
-        run: uv sync --locked --group dev
+      - name: Install supported Python versions
+        run: uv python install 3.11 3.12
 
-      - name: Run offline checks
-        run: make check-fast
+      - name: Run checks on Python 3.11 and 3.12
+        run: |
+          for python_version in 3.11 3.12; do
+            uv venv --clear --python "$python_version"
+            uv sync --locked --group dev --python "$python_version"
+            make check-fast
+          done
 
       - name: Test the check-fast command
         run: sh tests/check_fast.sh
@@ -42,13 +47,13 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
-      - name: Install the wheel and check the entry point
+      - name: Build source distribution and wheel
+        run: uv build
+
+      - name: Check wheel install and CLI across supported Python versions
         run: |
-          uv build --wheel
-          uv venv "$RUNNER_TEMP/wheel-env"
-          uv pip install --python "$RUNNER_TEMP/wheel-env/bin/python" dist/*.whl
-          cd "$RUNNER_TEMP"
-          wheel-env/bin/look-mate --help
+          uv python install 3.10 3.11 3.12
+          sh tests/install_wheel.sh dist/*.whl
 
       - name: Cache pre-commit environments
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
