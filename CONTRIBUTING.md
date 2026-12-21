@@ -103,7 +103,8 @@ full. It is not a Git diff checker. The pre-commit integration test exercises
 the hook from the current checkout against a temporary consumer repository:
 
 ```sh
-sh tests/pre_commit_consumer.sh
+uv tool run --from pre-commit==4.7.0 sh tests/pre_commit_consumer.sh
+uv tool run --from pre-commit==4.7.0 pre-commit run --all-files
 ```
 
 The CI integration job also builds the wheel and checks installation and CLI

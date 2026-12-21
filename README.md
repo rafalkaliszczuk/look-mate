@@ -181,12 +181,17 @@ repos:
 The path form is for a local checkout and is not portable to other machines.
 For a shared configuration, use the repository URL with a real immutable
 commit or published tag. Do not use an unreleased or placeholder tag. After
-adding the hook to `.pre-commit-config.yaml`, install and run it with:
+adding the hook to `.pre-commit-config.yaml`, run the pinned pre-commit CLI
+with `uv` and install the Git hook:
 
 ```sh
-pre-commit install
-pre-commit run --all-files
+uv tool run --from pre-commit==4.7.0 pre-commit install
+uv tool run --from pre-commit==4.7.0 pre-commit run --all-files
 ```
+
+The first run may need network access to install pre-commit and its hook
+environments. These commands do not add pre-commit to Look Mate's runtime
+dependencies.
 
 ## Contributing
 
