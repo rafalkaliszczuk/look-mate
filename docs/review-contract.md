@@ -55,6 +55,17 @@ sides and mark members added to or removed from the candidate. If duplicate or
 unnamed view/key declarations make that identity ambiguous, leave the affected
 comparison unclassified and mark the report incomplete.
 
+The Python API exposes these groups through `Linter.analyze_string()`. Its
+`LintAnalysis.violations` preserve the line-level diagnostics returned by
+`Linter.lint_string()`, while `LintAnalysis.review_findings` contains one
+`V003Conflict` for each view with more than one explicit primary key. A
+conflict's `identity` is `(path, view name, "V003")`; each member includes its
+dimension name, name-based identity, and source location. The path passed to
+`analyze_string()` should be repository-relative when the result will be used
+for a repository comparison. Line numbers are navigation data and do not
+participate in either identity. An ambiguous conflict has `identity=None` and
+sorted `ambiguities` describing why its members cannot be compared safely.
+
 Use exactly these comparison labels for an identifiable V003 conflict:
 
 | Baseline | Candidate | Label and detail |

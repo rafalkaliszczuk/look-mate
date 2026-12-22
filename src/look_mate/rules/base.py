@@ -9,6 +9,7 @@ from typing import Any, Optional
 from lkml.tree import DocumentNode, BlockNode, PairNode
 
 from look_mate.context import ModelContext
+from look_mate.review import V003Conflict
 
 
 @dataclass
@@ -160,3 +161,9 @@ class Rule(ABC):
         Return list of violations (empty if none).
         """
         ...
+
+    def review_findings(
+        self, parsed: DocumentNode, filename: str
+    ) -> tuple[V003Conflict, ...]:
+        """Return structured findings used by the local review comparison."""
+        return ()
