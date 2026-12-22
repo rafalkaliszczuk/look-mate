@@ -49,6 +49,12 @@ distributed pre-commit hook in a consumer repository. The wheel checks run in
 temporary environments; they do not publish a package. To run these optional
 integration checks locally, follow the commands in `.github/workflows/ci.yml`.
 
+## Review contract
+
+The planned Git-aware review behavior is specified in
+[Local review contract](docs/review-contract.md). The `review` command is not
+available yet; use `lint` to check the full contents of the selected files.
+
 ## Add and activate a rule
 
 Create a module under `src/look_mate/rules/`, for example
