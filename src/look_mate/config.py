@@ -84,6 +84,31 @@ def load_config_file(path: Path) -> dict[str, Any]:
     return data
 
 
+def parse_config_text(text: str, path: Path) -> dict[str, Any]:
+    """Parse TOML configuration text and extract the Look Mate section."""
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise ConfigurationError(
+            f"Invalid TOML in configuration file {path}: {error}"
+        ) from error
+
+    if path.name == "pyproject.toml":
+        tool = data.get("tool", {})
+        if not isinstance(tool, dict):
+            raise ConfigurationError(
+                f"Invalid configuration file {path} (tool): expected a TOML table"
+            )
+        lookmate = tool.get("lookmate", {})
+        if not isinstance(lookmate, dict):
+            raise ConfigurationError(
+                f"Invalid configuration file {path} (tool.lookmate): expected a TOML table"
+            )
+        return lookmate
+
+    return data
+
+
 def _validate_config_data(
     data: dict[str, Any],
     defaults: dict[str, dict[str, Any]],
@@ -197,6 +222,42 @@ def resolve_config(cli_config: Optional[dict] = None) -> LookMateConfig:
         return LookMateConfig(**final_data)
     except ValidationError as error:
         source = str(config_path) if config_path else "CLI configuration"
+        raise ConfigurationError(
+            f"Invalid configuration in {source}: {error}"
+        ) from error
+
+
+def resolve_config_data(
+    file_data: dict[str, Any] | None,
+    *,
+    project_root: Path,
+    source: str = "configuration snapshot",
+) -> LookMateConfig:
+    """Resolve an already parsed config snapshot without reading the filesystem."""
+    final_data = LookMateConfig().model_dump()
+    final_data["project_root"] = project_root
+    defaults = final_data["rules"]
+
+    from look_mate.registry import get_all_rules
+
+    registered_rules = {}
+    for rule in get_all_rules():
+        options = dict(defaults.get(rule.code, {"enabled": True}))
+        for option in rule.config_options:
+            options.setdefault(option, None)
+        registered_rules[rule.code] = options
+
+    if file_data is not None:
+        _validate_config_data(file_data, defaults, registered_rules, source)
+        if "rules" in file_data:
+            for code, cfg in file_data["rules"].items():
+                final_data["rules"].setdefault(code, {}).update(cfg)
+        if "exclude" in file_data:
+            final_data["exclude"] = file_data["exclude"]
+
+    try:
+        return LookMateConfig(**final_data)
+    except ValidationError as error:
         raise ConfigurationError(
             f"Invalid configuration in {source}: {error}"
         ) from error

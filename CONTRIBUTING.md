@@ -51,9 +51,9 @@ integration checks locally, follow the commands in `.github/workflows/ci.yml`.
 
 ## Review contract
 
-The planned Git-aware review behavior is specified in
-[Local review contract](docs/review-contract.md). The `review` command is not
-available yet; use `lint` to check the full contents of the selected files.
+The Git-aware comparison rules and report semantics are specified in
+[Local review contract](docs/review-contract.md). Exercise `review` in a
+temporary Git repository when changing its input handling or report format.
 
 ## Add and activate a rule
 

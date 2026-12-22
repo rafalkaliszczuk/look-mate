@@ -14,6 +14,7 @@ from look_mate.config import (
 )
 from look_mate.linter import Linter
 from look_mate.registry import get_rule_by_code
+from look_mate.review_cli import run_review
 
 # ANSI escape codes for colors and formatting
 GREEN = "\033[92m"
@@ -304,11 +305,27 @@ def main() -> int:
         "--format", choices=("text", "json"), default="text", help="Output format"
     )
 
+    review_parser = subparsers.add_parser(
+        "review", help="Compare changed LookML files with a Git baseline"
+    )
+    review_parser.add_argument(
+        "--base",
+        default="HEAD",
+        metavar="REF",
+        help="Git baseline revision (default: HEAD)",
+    )
+    review_parser.add_argument(
+        "--format", choices=("text", "json"), default="text", help="Output format"
+    )
+
     # Explain command
     explain_parser = subparsers.add_parser("explain", help="Explain a specific rule")
     explain_parser.add_argument("rule_code", help="Rule code to explain (e.g. D001)")
 
     args = parser.parse_args()
+
+    if args.command == "review":
+        return run_review(args.base, args.format)
 
     if args.command == "explain":
         rule_cls = get_rule_by_code(args.rule_code)
