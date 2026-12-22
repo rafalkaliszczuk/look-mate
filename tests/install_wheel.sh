@@ -48,6 +48,8 @@ for python_version in 3.11 3.12; do
       "$cli" \
       "$repo_root/tests/fixtures/issue31/users_before.view.lkml" \
       "$repo_root/tests/fixtures/issue31/users_second_primary_key.view.lkml"
+
+    "$env_dir/bin/python" "$repo_root/tests/review_cli_regression.py" "$cli"
   )
 done
 

@@ -76,9 +76,9 @@ The repository also includes a deliberately invalid sample and a clean sample:
 
 `lint` accepts one or more `.lkml` files or directories. It checks the full
 contents of every selected file, even if only one line changed. It does not
-compare files with Git history and cannot tell which findings are new. To
-review new findings, compare the diagnostics with a run on the base revision
-or use another Git-aware workflow. Overlapping paths are checked once.
+compare files with Git history. Use `review` to compare V003 conflicts with a
+Git baseline; other rule findings remain visible but unclassified. Overlapping
+paths passed to `lint` are checked once.
 
 The linter parses each file independently. It does not resolve dependencies
 between files, inherited LookML properties, refinements or model-wide
@@ -87,7 +87,48 @@ when a view uses `extends` or is a refinement. Look Mate does not connect to
 Looker, validate a model against a Looker instance, or execute SQL against a
 database.
 
-## Exit codes
+## Review changes against Git
+
+Run `review` from inside a Git repository to compare changed LookML files with
+`HEAD`. Use `--base REF` to select another local commit or ref. The command
+reads baseline blobs and current working-tree bytes, including staged and
+unstaged edits, without changing files or the index. It includes nonignored
+untracked `.lkml` files and reports both endpoints of detected renames.
+
+```sh
+.venv/bin/look-mate review
+.venv/bin/look-mate review --base origin/main
+.venv/bin/look-mate review --format json
+```
+
+Review groups V003 diagnostics by repository path and view. It reports a
+conflict as `new`, `existing` (`unchanged`, `worsened` or `improved`), or
+`resolved`, and lists every participating primary key with its source line.
+Only V003 is classified. Findings from other rules remain visible as
+`uncompared`; configuration drift, parse or input errors, skipped checks,
+excluded changed files, deleted files and unpaired renames make the comparison
+incomplete. An incomplete report exits `2`, even when it also contains a new
+or worsened V003 conflict.
+
+The text report shows the resolved baseline, candidate, changed path scope,
+effective configuration status, V003 comparisons, other findings, skipped
+checks, errors and reasons the result is incomplete.
+
+| Review exit code | Meaning |
+| --- | --- |
+| `0` | Complete comparison with no new or worsened V003 conflict. |
+| `1` | Complete comparison with a new or worsened V003 conflict. |
+| `2` | Input or configuration error, or incomplete comparison. |
+
+`review --format json` writes one deterministic JSON document with
+`schema_version: 2`. It identifies the Look Mate engine version, resolved
+baseline, working-tree candidate, changed file scope and effective
+configuration snapshots. It contains `conflicts`, `uncompared_findings`,
+`skipped_checks`, `errors` and
+`incomplete_reasons`. Candidate file entries include a SHA-256 digest. The
+JSON v1 report from `lint --format json` is unchanged.
+
+## Lint exit codes
 
 | Code | Meaning |
 | --- | --- |
@@ -95,7 +136,7 @@ database.
 | `1` | At least one lint finding was reported. |
 | `2` | Analysis failed because configuration or input was invalid/unreadable, or LookML parsing failed. Errors take precedence over findings from other files. |
 
-## JSON output
+## Lint JSON output
 
 Pass `--format json` to write one JSON document to standard output. The
 versioned contract has `schema_version: 1` and includes `status`, `counts`,

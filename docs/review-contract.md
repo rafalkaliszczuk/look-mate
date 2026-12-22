@@ -1,14 +1,13 @@
 # Local review contract
 
-This document defines the comparison behavior planned for a future Git-aware
-review command. It is a contributor-facing contract for the P0 review work; it
-does not describe an available command. Today, `look-mate lint` checks the full
-contents of the paths passed to it and cannot compare a baseline with the
-working tree. Its text output and JSON schema version 1 remain unchanged.
+This document defines the behavior of the Git-aware `look-mate review`
+command. `look-mate lint` still checks the full contents of the paths passed to
+it and does not compare a baseline with the working tree. Its text output and
+JSON schema version 1 remain unchanged.
 
 ## Inputs and file scope
 
-The future review compares two explicit inputs:
+The review compares two explicit inputs:
 
 | Input | Meaning | Identity in a report |
 | --- | --- | --- |
@@ -128,7 +127,7 @@ comparison is incomplete.
 
 ## Exit status and mixed results
 
-The planned review command uses these priorities, from highest to lowest:
+The review command uses these priorities, from highest to lowest:
 
 | Exit | Meaning |
 | --- | --- |
@@ -147,8 +146,8 @@ must never be used when missing evidence could hide an introduced conflict.
 
 These examples use complete files so the expected full-lint output is
 deterministic. Line references below describe the current `lint` engine's
-individual outputs; the `review` labels are the planned comparison behavior
-defined above. The review labels are not emitted by today's CLI.
+individual outputs; the `review` labels are the comparison behavior emitted by
+the command above.
 
 ### Existing conflict moved to different lines
 
@@ -264,9 +263,36 @@ contains the exact same bytes at `accounts.view.lkml` and no longer has
 reports an unpaired rename: it shows both lint results, makes no `resolved`
 or `new` claim across paths, marks the comparison incomplete, and exits `2`.
 
+## JSON schema version 2
+
+`review --format json` emits one deterministic JSON object, with no timestamp
+or absolute local path. Object keys are sorted and arrays use stable path,
+rule and identity ordering. The top-level fields are:
+
+| Field | Contents |
+| --- | --- |
+| `schema_version` | Integer `2`. |
+| `engine` | The engine name and Look Mate package version used for both lint runs. |
+| `status`, `exit_code` | `passed`/`0`, `findings`/`1`, or `incomplete`/`2`. |
+| `baseline` | The requested ref and its resolved full commit SHA, or `null` SHA on resolution failure. |
+| `candidate` | The `working tree` label. |
+| `file_scope` | Changed path kind, baseline and candidate paths/states, candidate SHA-256 when readable, analysis state, and rename similarity/match when applicable. |
+| `configuration` | Effective baseline and candidate config identities and whether they match. |
+| `conflicts` | V003 comparison rows with classification, detail, both member sets, added and removed members, and ambiguity/unclassified reason where applicable. |
+| `uncompared_findings` | Non-V003 diagnostics from either side with side, rule, path, line and message. |
+| `skipped_checks` | Skipped diagnostics from either side with the same location fields. |
+| `errors` | Git, config, read, decode, parse or analysis errors. |
+| `incomplete_reasons` | Stable codes, optional path and explanation for checks that prevent a complete result. |
+
+A conflict side is `null` when the conflict is absent or that side has no
+available conflict evidence. A row is `unclassified` when an identity is
+ambiguous or missing evidence prevents a safe comparison. The report retains
+all established V003 results even when another error makes the overall exit
+status `2`.
+
 ## Scope boundary
 
-This contract does not add a command, Git adapter, staged-input mode,
-auto-fixes, CI blocking, or cross-file/dependency analysis. A future command
-and JSON schema version 2 can expose this behavior; `lint` and JSON schema
+This contract does not add staged-index input, auto-fixes, CI blocking, or
+cross-file/dependency analysis. `review` uses working-tree bytes as the
+candidate, including staged and unstaged edits. `lint` and its JSON schema
 version 1 stay as they are.
