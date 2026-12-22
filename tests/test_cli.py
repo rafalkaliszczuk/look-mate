@@ -259,6 +259,41 @@ def test_json_clean_and_findings_exit_codes():
     assert finding["message"]
 
 
+def test_json_v1_keeps_each_additional_v003_diagnostic(tmp_path):
+    source = tmp_path / "users.view.lkml"
+    source.write_text(
+        """view: users {
+  dimension: user_pk { primary_key: yes }
+  dimension: account_pk { primary_key: yes }
+  dimension: tenant_pk { primary_key: yes }
+}
+"""
+    )
+
+    result = run_cli("lint", "--format", "json", source, cwd=tmp_path)
+
+    assert result.returncode == 1
+    report = read_json_result(result)
+    assert report["schema_version"] == 1
+    assert set(report) == {
+        "schema_version",
+        "status",
+        "counts",
+        "findings",
+        "skipped_checks",
+        "errors",
+        "notices",
+    }
+    v003 = [item for item in report["findings"] if item["rule"] == "V003"]
+    assert [(item["path"], item["line"]) for item in v003] == [
+        ("users.view.lkml", 3),
+        ("users.view.lkml", 4),
+    ]
+    assert all(
+        set(item) == {"rule", "path", "line", "line_end", "message"} for item in v003
+    )
+
+
 def test_json_reports_skipped_checks_and_parser_failure(tmp_path):
     refinement = tmp_path / "views" / "orders.lkml"
     refinement.parent.mkdir()
